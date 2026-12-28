@@ -1,0 +1,36 @@
+function csrfToken() {
+    const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
+    return match ? decodeURIComponent(match[1]) : null;
+}
+
+export async function api(path, { method = 'GET', body } = {}) {
+    // The server sets the CSRF cookie on any response, so fetch one before the first write.
+    if (method !== 'GET' && !csrfToken()) {
+        await fetch('/api/projects', { credentials: 'same-origin' });
+    }
+
+    const headers = {};
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    if (method !== 'GET') headers['X-XSRF-TOKEN'] = csrfToken() ?? '';
+
+    const response = await fetch(`/api${path}`, {
+        method,
+        headers,
+        credentials: 'same-origin',
+        body: body === undefined ? undefined : JSON.stringify(body)
+    });
+    const text = await response.text();
+    let data = null;
+    try {
+        data = text ? JSON.parse(text) : null;
+    } catch {
+        data = null;
+    }
+
+    if (!response.ok) {
+        const error = new Error(data?.message || 'Request failed.');
+        error.status = response.status;
+        throw error;
+    }
+    return data;
+}

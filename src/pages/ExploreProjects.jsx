@@ -4,6 +4,7 @@ import { addDoc, collection, query, where, getDocs, doc, getDoc, updateDoc } fro
 import { onAuthStateChanged } from 'firebase/auth';
 import { toast } from 'react-toastify';
 import styles from './ExploreProjects.module.css';
+import { api } from '../api/client';
 
 export default function ExploreProjects() {
     const [projects, setProjects] = useState([]);
@@ -39,15 +40,7 @@ export default function ExploreProjects() {
     useEffect(() => {
         const fetchProjects = async () => {
             try {
-                const querySnapshot = await getDocs(collection(db, "projects"));
-                const list = [];
-
-                console.log("Projects found on Firestore:", querySnapshot.size);
-
-                querySnapshot.forEach((doc) => {
-                    list.push({ id: doc.id, ...doc.data() });
-                });
-                setProjects(list);
+                setProjects(await api('/projects'));
             } catch (error) {
                 console.error("Error fetching projects:", error);
                 toast.error("Failed to load projects.");
