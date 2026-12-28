@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
-import { auth, db } from '../firebase/config';
-import { onAuthStateChanged, sendPasswordResetEmail } from 'firebase/auth';
-import { doc, getDoc, updateDoc, collection, addDoc, where, query, getDocs } from 'firebase/firestore';
 import { toast } from 'react-toastify';
 import styles from './Profile.module.css';
+import { api } from '../api/client';
+import { useAuth } from '../auth/context';
 
 export default function Profile() {
-    const [userData, setUserData] = useState(null);
+    const { user: userData, setUser: setUserData, loading: authLoading } = useAuth();
     const [loading, setLoading] = useState(true);
     const [studioName, setStudioName] = useState('');
     const [editingStudio, setEditingStudio] = useState(false);
@@ -28,70 +27,37 @@ export default function Profile() {
     const [ram, setRam] = useState('');
     const [isSavingHardware, setIsSavingHardware] = useState(false);
 
+    const userId = userData?.id;
+
     useEffect(() => {
-        const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-            if (currentUser) {
-                try {
-                    const docRef = doc(db, "users", currentUser.uid);
-                    const docSnap = await getDoc(docRef);
-                    if (docSnap.exists()) {
-                        const data = docSnap.data();
-                        setUserData(data);
-
-                        if (data.studioName)
-                            setStudioName(data.studioName);
-
-                        if (data.profileType === 'developer') {
-                            const q = query(collection(db, "projects"), where("developerId", "==", currentUser.uid));
-                            const querySnapshot = await getDocs(q);
-                            const projectsList = [];
-                            querySnapshot.forEach((doc) => {
-                                projectsList.push({ id: doc.id, ...doc.data() });
-                            });
-                            setProjects(projectsList);
-                        }
-
-                        if (data.profileType === 'player' || data.profileType === 'tester') {
-                            setDiscord(data.discord || '');
-                            setOs(data.hardware?.os || '');
-                            setCpu(data.hardware?.cpu || '');
-                            setGpu(data.hardware?.gpu || '');
-                            setRam(data.hardware?.ram || '');
-
-
-                            const qApps = query(collection(db, "applications"), where("playerUid", "==", currentUser.uid));
-                            const querySnapshotApps = await getDocs(qApps);
-                            const appsList = [];
-                            querySnapshotApps.forEach((doc) => {
-                                const appData = doc.data();
-                                appsList.push({
-                                    id: doc.id,
-                                    projectName: appData.projectName,
-                                    status: appData.status
-                                });
-                            });
-                            setPlayerApps(appsList);
-                        }
-                    }
+        if (authLoading) return;
+        const load = async () => {
+            try {
+                if (!userId) return;
+                const me = await api('/auth/me');
+                setStudioName(me.studioName || '');
+                if (me.profileType === 'developer') {
+                    setProjects(await api('/projects/mine'));
+                } else {
+                    setDiscord(me.discord || '');
+                    setOs(me.hardware?.os || '');
+                    setCpu(me.hardware?.cpu || '');
+                    setGpu(me.hardware?.gpu || '');
+                    setRam(me.hardware?.ram || '');
+                    setPlayerApps(await api('/applications/mine'));
                 }
-                catch (error) {
-                    console.error("Couldn't load the profile data", error);
-                }
+            } catch (error) {
+                console.error("Couldn't load the profile data", error);
+            } finally {
+                setLoading(false);
             }
-            setLoading(false);
-        });
-
-        return () => unsubscribe();
-    }, []);
+        };
+        load();
+    }, [authLoading, userId]);
 
     const handleResetPassword = async () => {
         try {
-            const user = auth.currentUser;
-            if (!user || !user.email) {
-                toast.error("User email not found");
-                return;
-            }
-            await sendPasswordResetEmail(auth, user.email);
+            await api('/auth/forgot-password', { method: 'POST', body: { email: userData.email } });
             toast.success("Password reset email sent! Check your inbox.");
         }
         catch (error) {
@@ -104,22 +70,13 @@ export default function Profile() {
         e.preventDefault();
         setIsSavingHardware(true);
         try {
-            const user = auth.currentUser;
-            const docRef = doc(db, "users", user.uid);
-
-            const hardwareData = {
-                discord: discord.trim(),
-                hardware: {
-                    os: os.trim(),
-                    cpu: cpu.trim(),
-                    gpu: gpu.trim(),
-                    ram: ram.trim()
+            setUserData(await api('/me/hardware', {
+                method: 'PUT',
+                body: {
+                    discord: discord.trim(),
+                    hardware: { os: os.trim(), cpu: cpu.trim(), gpu: gpu.trim(), ram: ram.trim() }
                 }
-            };
-
-            await updateDoc(docRef, hardwareData);
-
-            setUserData(prev => ({ ...prev, ...hardwareData }));
+            }));
             toast.success("Gaming profile updated successfully!");
         } catch (error) {
             console.error("Error updating hardware:", error);
@@ -132,19 +89,11 @@ export default function Profile() {
     const handleUpdateStudio = async (e) => {
         e.preventDefault();
         try {
-            const user = auth.currentUser;
-            const docRef = doc(db, "users", user.uid);
-
-            await updateDoc(docRef, {
-                studioName: studioName,
-                devType: 'studio'
-            });
-
-            setUserData(prev => ({ ...prev, studioName, devType: 'studio' }));
+            setUserData(await api('/me/studio', { method: 'PUT', body: { studioName } }));
             setEditingStudio(false);
             toast.success("Studio details update successfully!");
         }
-        catch (error) {
+        catch {
             toast.error("Failed to update, try again later.");
         }
     };
@@ -153,20 +102,12 @@ export default function Profile() {
         if (!window.confirm("Are you sure you want to remove this studio? You will be listed as an independent developer.")) return;
 
         try {
-            const user = auth.currentUser;
-            const docRef = doc(db, "users", user.uid);
-
-            await updateDoc(docRef, {
-                studioName: "",
-                devType: 'individual'
-            });
-
-            setUserData(prev => ({ ...prev, studioName: "", devType: 'individual' }));
+            setUserData(await api('/me/studio', { method: 'DELETE' }));
             setStudioName('');
             setEditingStudio(false);
             toast.success("Studio removed successfully!");
         }
-        catch (error) {
+        catch {
             toast.error("Failed to remove studio, try again later.");
         }
     };
@@ -198,13 +139,12 @@ export default function Profile() {
     const handleSaveProject = async (e) => {
         e.preventDefault();
 
-        if (!newProjectName.trim() || !projectPlatform || !projectKeysAmount || !systemRequirements.trim() || !rewards.trim() || !endDate) {
+        if (!newProjectName.trim() || !projectPlatform || projectKeysAmount === '' || !systemRequirements.trim() || !rewards.trim() || !endDate) {
             toast.error("Please fill in all required fields.");
             return;
         }
 
         try {
-            const user = auth.currentUser;
             const projectData = {
                 name: newProjectName.trim(),
                 platform: projectPlatform,
@@ -212,26 +152,16 @@ export default function Profile() {
                 systemRequirements: systemRequirements.trim(),
                 rewards: rewards.trim(),
                 endDate: endDate,
-                version: projectVersion.trim() || "Alpha/Beta",
-                developerId: user.uid,
-                studioName: userData.studioName || "Independent Developer",
+                version: projectVersion.trim()
             };
 
             if (editingProjectId) {
-                const projectDocRef = doc(db, "projects", editingProjectId);
-                await updateDoc(projectDocRef, projectData);
-
-                setProjects(prev => prev.map(proj =>
-                    proj.id === editingProjectId ? { id: editingProjectId, ...projectData } : proj
-                ));
+                const saved = await api(`/projects/${editingProjectId}`, { method: 'PUT', body: projectData });
+                setProjects(prev => prev.map(proj => proj.id === saved.id ? saved : proj));
                 toast.success("Project updated successfully!");
             } else {
-                const docRef = await addDoc(collection(db, "projects"), {
-                    ...projectData,
-                    createdAt: new Date()
-                });
-
-                setProjects(prev => [...prev, { id: docRef.id, ...projectData }]);
+                const saved = await api('/projects', { method: 'POST', body: projectData });
+                setProjects(prev => [...prev, saved]);
                 toast.success("Project published successfully!");
             }
 
@@ -245,14 +175,7 @@ export default function Profile() {
 
     const handleSetMainProject = async (projectName) => {
         try {
-            const user = auth.currentUser;
-            const docRef = doc(db, "users", user.uid);
-
-            await updateDoc(docRef, {
-                mainProject: projectName
-            });
-
-            setUserData(prev => ({ ...prev, mainProject: projectName }));
+            setUserData(await api('/me/main-project', { method: 'PUT', body: { name: projectName } }));
             toast.success(`"${projectName}" set as Main Project!`);
         } catch (error) {
             console.error("Error updating main project:", error);
@@ -260,7 +183,7 @@ export default function Profile() {
         }
     };
 
-    if (loading) return <div className={styles.loading}>Loading Profile...</div>;
+    if (authLoading || (userData && loading)) return <div className={styles.loading}>Loading Profile...</div>;
     if (!userData) return <div className={styles.error}>Please log in to view your profile.</div>;
 
     return (
@@ -276,7 +199,7 @@ export default function Profile() {
                     <button onClick={handleResetPassword} className={styles.passwordBtn}>🔒 Change Password</button>
                 </div>
 
-                {(userData.profileType === 'player' || userData.profileType === 'tester') && (
+                {userData.profileType === 'player' && (
                     <div className={styles.playerSection}>
                         <hr className={styles.divider} />
 

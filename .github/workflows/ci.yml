@@ -27,4 +27,16 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm test
+      - run: npm run lint
       - run: npm run build
+
+  # Starts the real stack and walks through register, confirm and login.
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up -d --build
+      - run: bash scripts/smoke.sh
+      - if: failure()
+        run: docker compose logs --tail 100 backend

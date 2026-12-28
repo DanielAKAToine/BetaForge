@@ -20,7 +20,7 @@ export async function api(path, { method = 'GET', body } = {}) {
         body: body === undefined ? undefined : JSON.stringify(body)
     });
     const text = await response.text();
-    let data = null;
+    let data;
     try {
         data = text ? JSON.parse(text) : null;
     } catch {
@@ -28,6 +28,7 @@ export async function api(path, { method = 'GET', body } = {}) {
     }
 
     if (!response.ok) {
+        if (response.status === 401) window.dispatchEvent(new Event('api:unauthorized'));
         const error = new Error(data?.message || 'Request failed.');
         error.status = response.status;
         throw error;

@@ -1,7 +1,6 @@
 import { useState } from "react";
 import styles from "./Login.module.css";
-import { signInWithEmailAndPassword, signOut } from "firebase/auth";
-import { auth } from "../firebase/config";
+import { useAuth } from "../auth/context";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 
@@ -14,6 +13,7 @@ export default function Login() {
     const [loading, setLoading] = useState(false);
 
     const navigate = useNavigate();
+    const { login } = useAuth();
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -22,37 +22,20 @@ export default function Login() {
 
         if (!email || !password) {
             setError("Please fill in all fields.");
-            loading(false);
+            setLoading(false);
             return;
         }
         setLoading(true);
 
         try {
-            const userCredential = await signInWithEmailAndPassword(auth, email, password);
-            const user = userCredential.user;
+            await login(email, password);
 
-            if (!user.emailVerified) {
-                setError("Please verify your email before logging in.");
-                toast.warn("Please verify your email before logging in.");
-                await signOut(auth);
-                setLoading(false);
-                return;
-            }
-
-            localStorage.setItem('login_time', Date.now().toString());
             toast.success("Login successful! Welcome to BetaForge!");
             navigate("/");
         }
         catch (err) {
-            console.error(err);
-
-            if (err.code === "auth/invalid-credential" || err.code === "auth/user-not-found") {
-                setError("Invalid email or password.");
-            } else if (err.code === "auth/too-many-requests") {
-                setError("Too many failed login attempts. Account temporarily locked.");
-            } else {
-                setError("Failed to login. Please try again.");
-            }
+            setError(err.message);
+            if (err.status === 403) toast.warn(err.message);
         }
 
         finally {
