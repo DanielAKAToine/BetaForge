@@ -1,20 +1,25 @@
 package com.betaforge.config;
 
+import com.betaforge.auth.SessionExpiryFilter;
+import com.betaforge.user.UserRepository;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 
 import java.io.IOException;
+import java.time.Clock;
 
 @Configuration
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain security(HttpSecurity http) throws Exception {
+    SecurityFilterChain security(HttpSecurity http, UserRepository users, Clock clock) throws Exception {
         http
+                .addFilterAfter(new SessionExpiryFilter(users, clock), SecurityContextHolderFilter.class)
                 .csrf(csrf -> csrf.spa())
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.GET, "/api/projects").permitAll()
