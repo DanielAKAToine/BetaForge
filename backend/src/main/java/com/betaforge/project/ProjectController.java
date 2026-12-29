@@ -57,6 +57,10 @@ public class ProjectController {
         // Locked so that an edit cannot interleave with an approval that is using a key.
         Project project = projects.findForUpdate(id).orElseThrow(Guard::notFound);
         Guard.require(project.getOwner().getId().equals(user.getId()));
+        // Keys may have been used since the form was opened; saving the old count would give them back.
+        if (request.previousKeys() == null || request.previousKeys() != project.getKeysAvailable()) {
+            throw Guard.conflict("The number of available keys changed. Please check it and save again.");
+        }
         request.applyTo(project);
         return ProjectResponse.from(project);
     }

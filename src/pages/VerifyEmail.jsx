@@ -20,7 +20,12 @@ export default function VerifyEmail() {
     return (
         <div className={styles.loginContainer}>
             <h2>Confirm your email</h2>
-            {state.error && <p className={styles.error}>{state.error}</p>}
+            {state.error && (
+                <>
+                    <p className={styles.error}>{state.error}</p>
+                    <p>Already registered? <Link to="/forgot-password">Reset your password</Link> to get a new link. It also confirms your email.</p>
+                </>
+            )}
             {state.done ? (
                 <p>Email confirmed. <Link to="/login">Sign in</Link></p>
             ) : (

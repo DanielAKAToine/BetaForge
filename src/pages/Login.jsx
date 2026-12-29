@@ -50,6 +50,9 @@ export default function Login() {
         <div className={styles.loginContainer}>
             <h2>Login to BetaForge</h2>
             {error && <p className={styles.error}>{error}</p>}
+            {error.includes('verify your email') && (
+                <p>Link expired or missing? Use "Forgot Password?" below: it also confirms your email.</p>
+            )}
 
             <form onSubmit={handleSubmit}>
                 <div className={styles.formGroup}>

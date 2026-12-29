@@ -11,6 +11,7 @@ export default function Profile() {
     const [editingStudio, setEditingStudio] = useState(false);
     const [isProjectModalOpen, setIsProjectModalOpen] = useState(false);
     const [editingProjectId, setEditingProjectId] = useState(null);
+    const [previousKeys, setPreviousKeys] = useState(null);
     const [newProjectName, setNewProjectName] = useState('');
     const [projects, setProjects] = useState([]);
     const [projectPlatform, setProjectPlatform] = useState('');
@@ -117,6 +118,7 @@ export default function Profile() {
         setNewProjectName(project.name);
         setProjectPlatform(project.platform || '');
         setProjectKeysAmount(project.keysAvailable ?? '');
+        setPreviousKeys(project.keysAvailable);
         setSystemRequirements(project.systemRequirements || '');
         setRewards(project.rewards || '');
         setEndDate(project.endDate || '');
@@ -156,7 +158,7 @@ export default function Profile() {
             };
 
             if (editingProjectId) {
-                const saved = await api(`/projects/${editingProjectId}`, { method: 'PUT', body: projectData });
+                const saved = await api(`/projects/${editingProjectId}`, { method: 'PUT', body: { ...projectData, previousKeys } });
                 setProjects(prev => prev.map(proj => proj.id === saved.id ? saved : proj));
                 toast.success("Project updated successfully!");
             } else {
@@ -169,7 +171,18 @@ export default function Profile() {
         }
         catch (error) {
             console.error("Error saving project", error);
-            toast.error("Failed to save project. Try again later.");
+            if (error.status !== 409) {
+                toast.error("Failed to save project. Try again later.");
+                return;
+            }
+            const latest = await api('/projects/mine');
+            setProjects(latest);
+            const current = latest.find(proj => proj.id === editingProjectId);
+            if (current) {
+                setProjectKeysAmount(current.keysAvailable);
+                setPreviousKeys(current.keysAvailable);
+            }
+            toast.warn(error.message);
         }
     };
 

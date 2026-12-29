@@ -72,7 +72,9 @@ class FlowTest extends IntegrationTest {
         assertEquals("Alpha/Beta", jdbc.queryForObject("SELECT version FROM projects", String.class));
         MockHttpSession other = sessionFor("other@x.com", "developer");
         call(HttpMethod.PUT, "/api/projects/" + id, other, project("PC", "9")).andExpect(status().isForbidden());
-        call(HttpMethod.PUT, "/api/projects/" + id, developer, project("PC", "9")).andExpect(status().isOk());
+        call(HttpMethod.PUT, "/api/projects/" + id, developer,
+                project("PC", "9").replace("\"version\":\"\"", "\"version\":\"\",\"previousKeys\":1"))
+                .andExpect(status().isOk());
         assertEquals(9, keysLeft());
     }
 
