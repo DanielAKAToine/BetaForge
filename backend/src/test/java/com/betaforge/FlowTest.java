@@ -77,6 +77,19 @@ class FlowTest extends IntegrationTest {
     }
 
     @Test
+    void edicaoComContagemAntigaNaoRepoeChaves() throws Exception {
+        UUID id = createProject("PC", 2);
+        UUID application = apply(id, player);
+        call(HttpMethod.POST, "/api/applications/" + application + "/approve", developer, null)
+                .andExpect(status().isOk());
+
+        // The form was opened when there were still 2 keys.
+        String stale = project("PC", "2").replace("\"version\":\"\"", "\"version\":\"\",\"previousKeys\":2");
+        call(HttpMethod.PUT, "/api/projects/" + id, developer, stale).andExpect(status().isConflict());
+        assertEquals(1, keysLeft());
+    }
+
+    @Test
     void perfilEFavoritos() throws Exception {
         UUID id = createProject("PC", 1);
         call(HttpMethod.PUT, "/api/me/favorites/" + id, developer, null).andExpect(status().isForbidden());
