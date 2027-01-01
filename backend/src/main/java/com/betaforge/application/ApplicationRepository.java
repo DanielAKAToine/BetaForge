@@ -18,6 +18,10 @@ public interface ApplicationRepository extends JpaRepository<Application, UUID> 
             + "where p.owner.id = :ownerId order by a.appliedAt desc")
     List<Application> findReceived(UUID ownerId);
 
+    boolean existsByProjectIdAndStatus(UUID projectId, ApplicationStatus status);
+
+    void deleteByProjectId(UUID projectId);
+
     boolean existsByProjectIdAndPlayerId(UUID projectId, UUID playerId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

@@ -18,6 +18,29 @@ export default function ProjectsSection({ user, onUser }) {
         ? prev.map(p => p.id === saved.id ? saved : p)
         : [...prev, saved]);
 
+    const handleToggleClosed = async (project) => {
+        try {
+            handleSaved(await api(`/projects/${project.id}/${project.closed ? 'reopen' : 'close'}`, { method: 'POST' }));
+            toast.success(project.closed ? "Project reopened." : "Project closed to new testers.");
+        } catch (error) {
+            console.error("Error updating project:", error);
+            toast.error("Failed to update the project.");
+        }
+    };
+
+    const handleDelete = async (project) => {
+        if (!window.confirm(`Delete "${project.name}"? Its keys and pending applications are deleted too.`)) return;
+        try {
+            await api(`/projects/${project.id}`, { method: 'DELETE' });
+            setProjects(prev => prev.filter(p => p.id !== project.id));
+            if (user.mainProject === project.name) onUser({ ...user, mainProject: null });
+            toast.success("Project deleted.");
+        } catch (error) {
+            console.error("Error deleting project:", error);
+            toast.error(error.status === 409 ? error.message : "Failed to delete the project.");
+        }
+    };
+
     const handleSetMainProject = async (projectName) => {
         try {
             onUser(await api('/me/main-project', { method: 'PUT', body: { name: projectName } }));
@@ -48,12 +71,21 @@ export default function ProjectsSection({ user, onUser }) {
                                             <span className={styles.keysTag}>🔑 {project.keysAvailable ?? 0} keys left</span>
                                         </div>
                                         {isMain && <span className={styles.mainBadge}>👑 Main Project</span>}
+                                            {project.closed && <span className={styles.closedBadge}>Closed</span>}
                                     </div>
                                     <div className={styles.projectActionsGrid}>
                                         <button
                                             onClick={() => setModal({ project })}
                                             className={styles.editProjectIconBtn}>✏️ Edit</button>
 
+                                        <button
+                                            onClick={() => handleToggleClosed(project)}
+                                            className={styles.editProjectIconBtn}>{project.closed ? "Reopen" : "Close"}</button>
+                                        
+                                        <button
+                                            onClick={() => handleDelete(project)}
+                                            className={styles.deleteProjectBtn}>Delete</button>
+                                        
                                         {!isMain && (
                                             <button
                                                 onClick={() => handleSetMainProject(project.name)}

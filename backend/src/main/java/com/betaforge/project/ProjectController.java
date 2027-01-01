@@ -1,5 +1,7 @@
 package com.betaforge.project;
 
+import com.betaforge.application.ApplicationRepository;
+import com.betaforge.application.ApplicationStatus;
 import com.betaforge.auth.CurrentUser;
 import com.betaforge.config.Guard;
 import com.betaforge.user.ProfileType;
@@ -27,11 +29,14 @@ public class ProjectController {
     private final ProjectRepository projects;
     private final ProjectKeyRepository keys;
     private final CurrentUser currentUser;
+    private final ApplicationRepository applications;
 
     record KeyResponse(UUID id, String code) {
     }
 
-    public ProjectController(ProjectRepository projects, ProjectKeyRepository keys, CurrentUser currentUser) {
+    public ProjectController(ProjectRepository projects, ProjectKeyRepository keys, CurrentUser currentUser,
+                             ApplicationRepository applications) {
+        this.applications = applications;
         this.projects = projects;
         this.keys = keys;
         this.currentUser = currentUser;
@@ -39,7 +44,7 @@ public class ProjectController {
 
     @GetMapping
     List<ProjectResponse> list() {
-        return projects.findAllWithOwner().stream().map(this::response).toList();
+        return projects.findOpenWithOwner().stream().map(this::response).toList();
     }
 
     @GetMapping("/mine")
@@ -86,6 +91,42 @@ public class ProjectController {
                 .filter(k -> k.getProjectId().equals(id) && k.getApplicationId() == null)
                 .orElseThrow(Guard::notFound);
         keys.delete(key);
+    }
+
+    @PostMapping("/{id}/close")
+    @Transactional
+    ProjectResponse close(@PathVariable UUID id) {
+        return setClosed(id, true);
+    }
+
+    @PostMapping("/{id}/reopen")
+    @Transactional
+    ProjectResponse reopen(@PathVariable UUID id) {
+        return setClosed(id, false);
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    void delete(@PathVariable UUID id) {
+        Project project = ownProject(id);
+        // Deleting would take away keys and reports testers already have.
+        if (applications.existsByProjectIdAndStatus(id, ApplicationStatus.APPROVED)) {
+            throw Guard.conflict("Testers already have keys for this project. Close it instead.");
+        }
+        applications.deleteByProjectId(id);
+        projects.deleteFavorites(id);
+        User owner = project.getOwner();
+        if (project.getName().equals(owner.getMainProject())) {
+            owner.setMainProject(null);
+        }
+        projects.delete(project);
+    }
+
+    private ProjectResponse setClosed(UUID id, boolean closed) {
+        Project project = ownProject(id);
+        project.setClosed(closed);
+        return response(project);
     }
 
     /** The developer's own project, locked so that changes to its keys cannot interleave. */

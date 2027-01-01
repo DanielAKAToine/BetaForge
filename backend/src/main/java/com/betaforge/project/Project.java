@@ -25,6 +25,7 @@ public class Project {
     private String rewards;
     private LocalDate endDate;
     private String version;
+    private boolean closed;
 
     protected Project() {
     }
@@ -43,6 +44,8 @@ public class Project {
         this.version = version;
     }
 
+    public void setClosed(boolean closed) { this.closed = closed; }
+    public boolean isClosed() { return closed; }
     public UUID getId() { return id; }
     public User getOwner() { return owner; }
     public String getName() { return name; }

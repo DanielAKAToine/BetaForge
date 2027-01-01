@@ -327,13 +327,16 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  max-height: 200px;
+  max-height: 420px;
   overflow-y: auto;
   padding-right: 5px;
 }
 
 .projectCardItem {
   display: flex;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  gap: 10px;
   justify-content: space-between;
   align-items: center;
   background: #151515;
@@ -410,7 +413,8 @@
 
 .projectActionsGrid {
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px;
   align-items: center;
   justify-content: flex-end;
 }
@@ -595,4 +599,25 @@
 .modalContent {
   max-height: 90vh;
   overflow-y: auto;
+}
+
+.closedBadge {
+  color: #94a3b8;
+  border: 1px solid #475569;
+  border-radius: 4px;
+  padding: 1px 8px;
+  margin-left: 8px;
+  font-size: 0.75rem;
+  font-weight: bold;
+  text-transform: uppercase;
+  display: inline-block;
+}
+
+.deleteProjectBtn {
+  background: transparent;
+  border: 1px solid #ff0055;
+  color: #ff0055;
+  padding: 6px 14px;
+  border-radius: 4px;
+  cursor: pointer;
 }

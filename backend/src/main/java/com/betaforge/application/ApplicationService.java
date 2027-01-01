@@ -40,6 +40,9 @@ public class ApplicationService {
         if (applications.existsByProjectIdAndPlayerId(projectId, player.getId())) {
             throw Guard.conflict(DUPLICATE);
         }
+        if (project.isClosed()) {
+            throw Guard.conflict("This project is closed to new applications.");
+        }
         if (keys.countByProjectIdAndApplicationIdIsNull(projectId) == 0) {
             throw Guard.conflict("This project is out of keys.");
         }
