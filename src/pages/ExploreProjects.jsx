@@ -3,6 +3,7 @@ import { toast } from 'react-toastify';
 import styles from './ExploreProjects.module.css';
 import { api } from '../api/client';
 import { useAuth } from '../auth/context';
+import { filterProjects } from '../projects/filterProjects';
 
 export default function ExploreProjects() {
     const [projects, setProjects] = useState([]);
@@ -14,6 +15,8 @@ export default function ExploreProjects() {
     const [selectedProject, setSelectedProject] = useState(null);
     const [motivation, setMotivation] = useState('');
     const [submitting, setSubmitting] = useState(false);
+    const [search, setSearch] = useState('');
+    const [platform, setPlatform] = useState('');
 
     useEffect(() => {
         const fetchProjects = async () => {
@@ -95,7 +98,7 @@ export default function ExploreProjects() {
         return <div className={styles.loader}>Loading Beta Projects...</div>;
     }
 
-    const sortedProjects = [...projects].sort((a, b) => {
+    const sortedProjects = filterProjects(projects, search, platform).sort((a, b) => {
         const aFav = favorites.includes(a.id);
         const bFav = favorites.includes(b.id);
         if (aFav && !bFav) return -1;
@@ -108,8 +111,27 @@ export default function ExploreProjects() {
             <h2 className={styles.title}>Explore Available Projects</h2>
             <p className={styles.subtitle}>Discover upcoming games, check requirements, and apply for playtests.</p>
 
+            <div className={styles.filters}>
+                <input
+                    type="search"
+                    placeholder="Search by game or studio"
+                    aria-label="Search projects"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                />
+                <select aria-label="Platform" value={platform} onChange={(e) => setPlatform(e.target.value)}>
+                    <option value="">All platforms</option>
+                    <option value="PC">PC</option>
+                    <option value="Consola">Console</option>
+                    <option value="Android">Android</option>
+                    <option value="iOS">iOS</option>
+                </select>
+            </div>
+
             {sortedProjects.length === 0 ? (
-                <p className={styles.noProjects}>No projects available for testing right now.</p>
+                <p className={styles.noProjects}>
+                    {projects.length === 0 ? "No projects available for testing right now." : "No projects match your search."}
+                </p>
             ) : (
                 <div className={styles.projectsGrid}>
                     {sortedProjects.map((project) => {

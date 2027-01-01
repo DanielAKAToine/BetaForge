@@ -312,3 +312,24 @@
     opacity: 0.5;
     cursor: not-allowed;
 }
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin: 0 auto 24px;
+}
+
+.filters input,
+.filters select {
+  background: rgba(18, 18, 18, 0.85);
+  border: 1px solid #00f2fe;
+  border-radius: 6px;
+  color: #fff;
+  padding: 10px 12px;
+  font-size: 0.95rem;
+}
+
+.filters input {
+  width: min(320px, 100%);
+}

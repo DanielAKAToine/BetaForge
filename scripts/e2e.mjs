@@ -72,6 +72,9 @@ try {
 
     // Apply
     await tester.goto(`${SITE}/explore`);
+    await tester.getByLabel('Search projects').fill('nothing like this');
+    await tester.getByText('No projects match your search.').waitFor();
+    await tester.getByLabel('Search projects').fill(GAME);
     await tester.locator('div[class*=projectCard]', { hasText: GAME })
         .getByRole('button', { name: /Apply for Playtest/ }).click();
     await tester.locator('#motivation').fill('I love testing.');
