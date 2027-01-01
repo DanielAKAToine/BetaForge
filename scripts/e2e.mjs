@@ -89,6 +89,19 @@ try {
     await tester.goto(`${SITE}/myapplications`);
     assert.equal(await tester.locator('code').innerText(), key);
 
+    // A closed project leaves the list; one with testers cannot be deleted
+    await dev.goto(`${SITE}/profile`);
+    await dev.getByRole('button', { name: 'Close', exact: true }).click();
+    await dev.getByText('Closed', { exact: true }).waitFor();
+    await tester.goto(`${SITE}/explore`);
+    await tester.getByText('Discover upcoming games').waitFor();
+    assert.equal(await tester.getByRole('heading', { name: GAME }).count(), 0);
+    dev.on('dialog', dialog => dialog.accept());
+    await dev.getByRole('button', { name: 'Delete', exact: true }).click();
+    await dev.getByText('Close it instead').waitFor();
+    await dev.getByRole('button', { name: 'Reopen', exact: true }).click();
+    await dev.getByRole('button', { name: 'Close', exact: true }).waitFor();
+
     assert.deepEqual(errors, []);
     console.log('Browser test passed.');
 } finally {

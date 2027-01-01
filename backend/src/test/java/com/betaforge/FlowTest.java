@@ -169,6 +169,50 @@ class FlowTest extends IntegrationTest {
     }
 
     @Test
+    void projetoFechadoSaiDaListaENaoAceitaCandidaturas() throws Exception {
+        UUID id = createProject("PC", 2);
+        String url = "/api/projects/" + id;
+        call(HttpMethod.POST, url + "/close", sessionFor("other@x.com", "developer"), null)
+                .andExpect(status().isForbidden());
+        call(HttpMethod.POST, url + "/close", developer, null).andExpect(jsonPath("$.closed").value(true));
+        call(HttpMethod.GET, "/api/projects", player, null).andExpect(jsonPath("$.length()").value(0));
+        call(HttpMethod.GET, "/api/projects/mine", developer, null).andExpect(jsonPath("$.length()").value(1));
+        call(HttpMethod.POST, url + "/applications", player, "{\"motivation\":\"x\"}").andExpect(status().isConflict());
+
+        call(HttpMethod.POST, url + "/reopen", developer, null).andExpect(jsonPath("$.closed").value(false));
+        apply(id, player);
+    }
+
+    @Test
+    void apagarProjetoSemTestersAprovadosLimpaTudo() throws Exception {
+        UUID id = createProject("PC", 2);
+        apply(id, player);
+        call(HttpMethod.PUT, "/api/me/favorites/" + id, player, null);
+        call(HttpMethod.PUT, "/api/me/main-project", developer, "{\"name\":\"Tetris\"}");
+        call(HttpMethod.DELETE, "/api/projects/" + id, sessionFor("other@x.com", "developer"), null)
+                .andExpect(status().isForbidden());
+
+        call(HttpMethod.DELETE, "/api/projects/" + id, developer, null).andExpect(status().isNoContent());
+
+        for (String table : List.of("projects", "applications", "project_keys", "favorites")) {
+            assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM " + table, Integer.class), table);
+        }
+        call(HttpMethod.GET, "/api/auth/me", developer, null).andExpect(jsonPath("$.mainProject").isEmpty());
+    }
+
+    @Test
+    void projetoComTesterAprovadoNaoSeApaga() throws Exception {
+        UUID id = createProject("PC", 1);
+        UUID application = apply(id, player);
+        call(HttpMethod.POST, "/api/applications/" + application + "/approve", developer, null);
+
+        call(HttpMethod.DELETE, "/api/projects/" + id, developer, null)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message")
+                        .value("Testers already have keys for this project. Close it instead."));
+    }
+
+    @Test
     void semChavesNaoHaCandidatura() throws Exception {
         UUID id = createProject("PC", 0);
         call(HttpMethod.POST, "/api/projects/" + id + "/applications", player, "{\"motivation\":\"x\"}")
