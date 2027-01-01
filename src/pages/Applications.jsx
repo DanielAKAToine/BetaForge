@@ -1,17 +1,8 @@
 import { useEffect, useState } from 'react';
-import { db, auth } from '../firebase/config';
-import { collection, query, where, getDocs, doc, updateDoc, increment } from 'firebase/firestore';
 import { toast } from 'react-toastify';
 import styles from './Applications.module.css';
-
-const generateSegment = (length = 5) => {
-    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-    let result = '';
-    for (let i = 0; i < length; i++) {
-        result += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
-    return result;
-};
+import { api } from '../api/client';
+import { useAuth } from '../auth/context';
 
 export default function Applications() {
     const [applications, setApplications] = useState([]);
@@ -19,26 +10,14 @@ export default function Applications() {
     const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
     const [selectedReview, setSelectedReview] = useState(null);
     const [checkingReviewId, setCheckingReviewId] = useState(null);
+    const { user, loading: authLoading } = useAuth();
+    const userId = user?.id;
 
     useEffect(() => {
+        if (authLoading) return;
         const fetchApplications = async () => {
             try {
-                const currentUser = auth.currentUser;
-                if (!currentUser) return;
-
-                const q = query(
-                    collection(db, "applications"),
-                    where("developerId", "==", currentUser.uid)
-                );
-
-                const querySnapshot = await getDocs(q);
-                const list = [];
-                querySnapshot.forEach((doc) => {
-                    list.push({ id: doc.id, ...doc.data() });
-                });
-
-                list.sort((a, b) => b.appliedAt?.toDate() - a.appliedAt?.toDate());
-                setApplications(list);
+                if (userId) setApplications(await api('/applications/received'));
             } catch (error) {
                 console.error("Error fetching applications:", error);
                 toast.error("Failed to load applications.");
@@ -48,63 +27,32 @@ export default function Applications() {
         };
 
         fetchApplications();
-    }, []);
+    }, [authLoading, userId]);
 
-    const handleStatusUpdate = async (appId, projectId, newStatus) => {
+    const handleStatusUpdate = async (appId, newStatus) => {
         try {
-            const generatedKey = newStatus === 'approved'
-                ? `BFORGE-${generateSegment()}-${generateSegment()}`
-                : "";
-
-            const appRef = doc(db, "applications", appId);
-            await updateDoc(appRef, {
-                status: newStatus,
-                keyAssigned: generatedKey,
-                approvedAt: newStatus === 'approved' ? new Date() : null
-            });
-
-            if (newStatus === 'approved') {
-                const projectRef = doc(db, "projects", projectId);
-                await updateDoc(projectRef, {
-                    keysAvailable: increment(-1)
-                });
-            }
-
-            setApplications(prev => prev.map(app =>
-                app.id === appId ? { ...app, status: newStatus, keyAssigned: generatedKey } : app
-            ));
-
+            const action = newStatus === 'approved' ? 'approve' : 'reject';
+            const updated = await api(`/applications/${appId}/${action}`, { method: 'POST' });
+            setApplications(prev => prev.map(app => app.id === appId ? updated : app));
             toast.success(`Application marked as ${newStatus}!`);
         } catch (error) {
             console.error("Error updating status:", error);
-            toast.error("Failed to update application status.");
+            toast.error(error.message);
         }
     };
 
     const handleCheckPlayerReview = async (app) => {
         setCheckingReviewId(app.id);
         try {
-            const q = query(
-                collection(db, "reviews"),
-                where("projectId", "==", app.projectId),
-                where("playerUid", "==", app.playerUid)
-            );
-
-            const querySnapshot = await getDocs(q);
-
-            if (!querySnapshot.empty) {
-                let reviewData = null;
-                querySnapshot.forEach((doc) => {
-                    reviewData = { id: doc.id, ...doc.data() };
-                });
-                setSelectedReview(reviewData);
-                setIsReviewModalOpen(true);
-            } else {
-                toast.info("This tester has not submitted their playtest report yet. (Review Pending)");
-            }
+            setSelectedReview(await api(`/applications/${app.id}/review`));
+            setIsReviewModalOpen(true);
         } catch (error) {
-            console.error("Error fetching review:", error);
-            toast.error("Failed to check playtest report.");
+            if (error.status === 404) {
+                toast.info("This tester has not submitted their playtest report yet. (Review Pending)");
+            } else {
+                console.error("Error fetching review:", error);
+                toast.error("Failed to check playtest report.");
+            }
         } finally {
             setCheckingReviewId(null);
         }
@@ -145,7 +93,7 @@ export default function Applications() {
                                     💬 Tester Motivation / Specs:
                                 </strong>
                                 <p style={{ margin: 0, color: '#e4e4e7', lineHeight: '1.4' }}>
-                                    {app.conteudo || "No motivation provided."}
+                                    {app.motivation || "No motivation provided."}
                                 </p>
                             </div>
 
@@ -154,13 +102,13 @@ export default function Applications() {
                                     <>
                                         <button
                                             className={styles.approveBtn}
-                                            onClick={() => handleStatusUpdate(app.id, app.projectId, 'approved')}
+                                            onClick={() => handleStatusUpdate(app.id, 'approved')}
                                         >
                                             ✅ Approve & Send Key
                                         </button>
                                         <button
                                             className={styles.rejectBtn}
-                                            onClick={() => handleStatusUpdate(app.id, app.projectId, 'rejected')}
+                                            onClick={() => handleStatusUpdate(app.id, 'rejected')}
                                         >
                                             ❌ Reject
                                         </button>

@@ -1,0 +1,68 @@
+name: CI
+on:
+  push:
+    branches: [backend-spring-boot, main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: maven
+      - run: mvn -f backend -B -ntp test
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run lint
+      - run: npm run build
+
+  # Starts the real stack and walks through register, confirm and login.
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up -d --build
+      - run: bash scripts/smoke.sh
+      - if: failure()
+        run: docker compose logs --tail 100 backend
+
+  # The publishing setup: HTTPS (Caddy's local certificate), built site, secure cookie.
+  production:
+    runs-on: ubuntu-latest
+    env:
+      COMPOSE_FILE: compose.prod.yaml:deploy/compose.ci.yaml
+      DOMAIN: localhost
+      DB_PASSWORD: ci-only-password
+      MAIL_HOST: mailpit
+      MAIL_PORT: 1025
+      MAIL_FROM: no-reply@example.com
+      MAIL_SMTP_AUTH: "false"
+      MAIL_SMTP_TLS: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up -d --build
+      - run: API=https://localhost/api CURL_OPTS=-k bash scripts/smoke.sh
+      - name: Site, secure cookie and sender
+        run: |
+          curl -fsSk https://localhost/verify-email | grep -q 'id="root"'
+          curl -skD - -o /dev/null https://localhost/api/projects | grep -i '^set-cookie: XSRF-TOKEN' | grep -qi 'secure'
+          curl -fsS http://localhost:8025/api/v1/messages | jq -e '.messages[0].From.Address == "no-reply@example.com"'
+      - if: failure()
+        run: docker compose logs --tail 100

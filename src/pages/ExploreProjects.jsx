@@ -1,53 +1,24 @@
 import { useEffect, useState } from 'react';
-import { db, auth } from '../firebase/config';
-import { addDoc, collection, query, where, getDocs, doc, getDoc, updateDoc } from 'firebase/firestore';
-import { onAuthStateChanged } from 'firebase/auth';
 import { toast } from 'react-toastify';
 import styles from './ExploreProjects.module.css';
+import { api } from '../api/client';
+import { useAuth } from '../auth/context';
 
 export default function ExploreProjects() {
     const [projects, setProjects] = useState([]);
     const [loading, setLoading] = useState(true);
-    const [userRole, setUserRole] = useState(null);
-    const [favorites, setFavorites] = useState([]);
+    const { user, setUser } = useAuth();
+    const userRole = user?.profileType ?? null;
+    const favorites = user?.favoriteProjects ?? [];
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [selectedProject, setSelectedProject] = useState(null);
     const [motivation, setMotivation] = useState('');
     const [submitting, setSubmitting] = useState(false);
 
     useEffect(() => {
-        const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-            if (currentUser) {
-                try {
-                    const userDoc = await getDoc(doc(db, "users", currentUser.uid));
-                    if (userDoc.exists()) {
-                        const userData = userDoc.data();
-                        setUserRole(userData.profileType);
-                        setFavorites(userData.favoriteProjects || []);
-                    }
-                } catch (error) {
-                    console.error("Error fetching user role/favorites:", error);
-                }
-            } else {
-                setUserRole(null);
-                setFavorites([]);
-            }
-        });
-        return () => unsubscribe()
-    }, []);
-
-    useEffect(() => {
         const fetchProjects = async () => {
             try {
-                const querySnapshot = await getDocs(collection(db, "projects"));
-                const list = [];
-
-                console.log("Projects found on Firestore:", querySnapshot.size);
-
-                querySnapshot.forEach((doc) => {
-                    list.push({ id: doc.id, ...doc.data() });
-                });
-                setProjects(list);
+                setProjects(await api('/projects'));
             } catch (error) {
                 console.error("Error fetching projects:", error);
                 toast.error("Failed to load projects.");
@@ -59,60 +30,31 @@ export default function ExploreProjects() {
     }, []);
 
     const handleToggleFavorite = async (projectId) => {
-        const currentUser = auth.currentUser;
-        if (!currentUser) {
-            toast.error("You must be logged in to favorite projects.");
-            return;
-        }
-
-        let updatedFavorites = [];
-
-        if (favorites.includes(projectId)) {
-            updatedFavorites = favorites.filter(id => id !== projectId);
-            toast.info("Removed from favorites.");
-        } else {
-            updatedFavorites = [...favorites, projectId];
-            toast.success("Added to favorites! ⭐");
-        }
-
-        setFavorites(updatedFavorites);
+        const remove = favorites.includes(projectId);
+        const updated = remove ? favorites.filter(id => id !== projectId) : [...favorites, projectId];
+        setUser({ ...user, favoriteProjects: updated });
 
         try {
-            const userRef = doc(db, "users", currentUser.uid);
-            await updateDoc(userRef, {
-                favoriteProjects: updatedFavorites
-            });
+            await api(`/me/favorites/${projectId}`, { method: remove ? 'DELETE' : 'PUT' });
+            if (remove) toast.info("Removed from favorites.");
+            else toast.success("Added to favorites! ⭐");
         } catch (error) {
-            console.error("Error updating favorites in DB:", error);
-            toast.error("Failed to sync favorites with database.");
+            setUser({ ...user, favoriteProjects: favorites });
+            console.error("Error updating favorites:", error);
+            toast.error("Failed to update favorites.");
         }
     };
 
     const handleApplyClick = async (project) => {
-        const currentUser = auth.currentUser;
-        if (!currentUser) {
-            toast.error("You must be logged in to apply.");
-            return;
-        }
-
         try {
-            const q = query(
-                collection(db, "applications"),
-                where("projectId", "==", project.id),
-                where("playerUid", "==", currentUser.uid)
-            );
-
-            const querySnapshot = await getDocs(q);
-
-            if (!querySnapshot.empty) {
+            const mine = await api('/applications/mine');
+            if (mine.some(app => app.projectId === project.id)) {
                 toast.warn("You have already applied for this project!");
                 return;
             }
-
             setSelectedProject(project);
             setMotivation('');
             setIsModalOpen(true);
-
         } catch (error) {
             console.error("Error checking existing application:", error);
             toast.error("Something went wrong. Please try again.");
@@ -127,22 +69,14 @@ export default function ExploreProjects() {
             return;
         }
 
-        const currentUser = auth.currentUser;
-        if (!currentUser || !selectedProject) return;
+        if (!user || !selectedProject) return;
 
         setSubmitting(true);
 
         try {
-            await addDoc(collection(db, "applications"), {
-                projectId: selectedProject.id,
-                projectName: selectedProject.name,
-                developerId: selectedProject.developerId || "",
-                playerUid: currentUser.uid,
-                playerEmail: currentUser.email,
-                conteudo: motivation.trim(),
-                status: "pending",
-                appliedAt: new Date(),
-                keyAssigned: ""
+            await api(`/projects/${selectedProject.id}/applications`, {
+                method: 'POST',
+                body: { motivation: motivation.trim() }
             });
 
             toast.success(`⚡ Application sent for ${selectedProject.name}!`);
@@ -151,7 +85,7 @@ export default function ExploreProjects() {
             setMotivation('');
         } catch (error) {
             console.error("Error saving application:", error);
-            toast.error("Failed to submit application.");
+            toast.error(error.message);
         } finally {
             setSubmitting(false);
         }

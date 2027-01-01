@@ -1,27 +1,19 @@
 import { useEffect, useState } from 'react';
-import { db, auth } from '../firebase/config';
-import { collection, query, where, getDocs, addDoc } from 'firebase/firestore';
 import { toast } from 'react-toastify';
 import styles from './PlayerKeys.module.css';
+import { api } from '../api/client';
+import { useAuth } from '../auth/context';
 
 function CountdownTimer({ approvedAtMillis }) {
     const fifteenDaysInMs = 15 * 24 * 60 * 60 * 1000;
     const expirationTime = approvedAtMillis + fifteenDaysInMs;
-    const [timeLeft, setTimeLeft] = useState(expirationTime - Date.now());
+    const [now, setNow] = useState(() => Date.now());
+    const timeLeft = expirationTime - now;
 
     useEffect(() => {
-        if (timeLeft <= 0) return;
-
-        const interval = setInterval(() => {
-            const remaining = expirationTime - Date.now();
-            setTimeLeft(remaining);
-            if (remaining <= 0) {
-                clearInterval(interval);
-            }
-        }, 1000);
-
+        const interval = setInterval(() => setNow(Date.now()), 1000);
         return () => clearInterval(interval);
-    }, [expirationTime]);
+    }, []);
 
     if (timeLeft <= 0) {
         return <span style={{ color: '#ff0055', fontWeight: 'bold' }}>❌ Expired (15 days ended)</span>;
@@ -49,49 +41,25 @@ export default function PlayerKeys() {
     const [bugsReport, setBugsReport] = useState('');
     const [submitting, setSubmitting] = useState(false);
     const [specs, setSpecs] = useState({ cpu: '', gpu: '', ram: '', os: '', deviceModel: '' });
-    const [reviewedProjectIds, setReviewedProjectIds] = useState([]);
+    const { user, loading: authLoading } = useAuth();
+    const userId = user?.id;
+    const [now] = useState(() => Date.now());
 
-
-    const fetchMyApplications = async () => {
-        try {
-            const currentUser = auth.currentUser;
-            if (!currentUser) return;
-
-            const qApps = query(
-                collection(db, "applications"),
-                where("playerUid", "==", currentUser.uid)
-            );
-
-            const querySnapshot = await getDocs(qApps);
-            const list = [];
-            querySnapshot.forEach((doc) => {
-                list.push({ id: doc.id, ...doc.data() });
-            });
-
-            setMyApps(list);
-
-            const qReviews = query(
-                collection(db, "reviews"),
-                where("playerUid", "==", currentUser.uid)
-            );
-            const querySnapshotReviews = await getDocs(qReviews);
-            const reviewedIds = [];
-            querySnapshotReviews.forEach((doc) => {
-                reviewedIds.push(doc.data().projectId);
-            });
-            setReviewedProjectIds(reviewedIds);
-
-        } catch (error) {
-            console.error(error);
-            toast.error("Failed to load dashboard.");
-        } finally {
-            setLoading(false);
-        }
-    };
 
     useEffect(() => {
+        if (authLoading) return;
+        const fetchMyApplications = async () => {
+            try {
+                if (userId) setMyApps(await api('/applications/mine'));
+            } catch (error) {
+                console.error(error);
+                toast.error("Failed to load dashboard.");
+            } finally {
+                setLoading(false);
+            }
+        };
         fetchMyApplications();
-    }, []);
+    }, [authLoading, userId]);
 
     const openReviewModal = (app) => {
         setActiveApp(app);
@@ -107,17 +75,7 @@ export default function PlayerKeys() {
         setSpecs({ cpu: '', gpu: '', ram: '', os: '', deviceModel: '' });
     };
 
-    const checkIsConsole = (app) => {
-        if (!app) return false;
-
-        if (app.platform) {
-            return app.platform.toLowerCase().includes('consol');
-        }
-
-        if (app.projectName?.toLowerCase() === 'tetris') return true;
-
-        return false;
-    };
+    const checkIsConsole = (app) => app?.platform === 'Consola';
 
     const handleReviewSubmit = async (e) => {
         e.preventDefault();
@@ -139,26 +97,17 @@ export default function PlayerKeys() {
 
         setSubmitting(true);
         try {
-            await addDoc(collection(db, "reviews"), {
-                projectId: activeApp.projectId,
-                projectName: activeApp.projectName,
-                developerId: activeApp.developerId,
-                playerUid: auth.currentUser.uid,
-                playerEmail: auth.currentUser.email,
-                rating: Number(rating),
-                feedback: feedback.trim(),
-                bugsReport: bugsReport.trim() || "No bugs reported.",
-                hardwareSpecs: specs,
-                platform: activeApp.platform || (isConsole ? "Consola" : "PC"),
-                createdAt: new Date()
+            await api(`/applications/${activeApp.id}/review`, {
+                method: 'POST',
+                body: { rating: Number(rating), feedback: feedback.trim(), bugsReport: bugsReport.trim(), ...specs }
             });
 
             toast.success("Review and technical specs transmitted successfully!");
-            setReviewedProjectIds(prev => [...prev, activeApp.projectId]);
+            setMyApps(prev => prev.map(app => app.id === activeApp.id ? { ...app, reviewed: true } : app));
             closeReviewModal();
         } catch (error) {
             console.error("Error submitting review:", error);
-            toast.error("Failed to submit feedback.");
+            toast.error(error.message);
         } finally {
             setSubmitting(false);
         }
@@ -176,8 +125,8 @@ export default function PlayerKeys() {
             ) : (
                 <div className={styles.list}>
                     {myApps.map((app) => {
-                        const approvedTime = app.approvedAt?.toMillis() || app.appliedAt?.toMillis() || Date.now();
-                        const isExpired = (approvedTime + 15 * 24 * 60 * 60 * 1000) - Date.now() <= 0;
+                        const approvedTime = Date.parse(app.approvedAt || app.appliedAt);
+                        const isExpired = (approvedTime + 15 * 24 * 60 * 60 * 1000) - now <= 0;
 
                         return (
                             <div key={app.id} className={`${styles.card} ${styles[app.status]}`}>
@@ -199,10 +148,10 @@ export default function PlayerKeys() {
                                             </div>
                                             <button
                                                 className={styles.reviewBtn}
-                                                disabled={isExpired || reviewedProjectIds.includes(app.projectId)}
+                                                disabled={isExpired || app.reviewed}
                                                 onClick={() => openReviewModal(app)}
                                             >
-                                                {reviewedProjectIds.includes(app.projectId)
+                                                {app.reviewed
                                                     ? "✅ Review already submitted"
                                                     : "✍️ Submit Review & Bugs"
                                                 }

@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { auth } from '../firebase/config';
-import { sendPasswordResetEmail } from 'firebase/auth';
+import { api } from '../api/client';
 import { toast } from 'react-toastify';
 import loginStyles from './Login.module.css';
 import forgotStyles from './ForgotPassword.module.css';
@@ -18,20 +17,14 @@ export default function ForgotPassword() {
 
         setLoading(true);
         try {
-            await sendPasswordResetEmail(auth, email.trim());
-            toast.success("Password reset email sent! Check your inbox.");
+            await api('/auth/forgot-password', { method: 'POST', body: { email: email.trim() } });
+            toast.success("If that email has an account, a reset link is on its way.");
             navigate('/login');
         }
 
         catch (error) {
             console.error("Error sending recovery email:", error);
-            if (error.code === 'auth/user-not-found') {
-                toast.error("No account found with this email address.");
-            } else if (error.code === 'auth/invalid-email') {
-                toast.error("Please enter a valid email address.");
-            } else {
-                toast.error("Failed to send reset email. Try again later.");
-            }
+            toast.error("Failed to send reset email. Try again later.");
         }
 
         finally {
