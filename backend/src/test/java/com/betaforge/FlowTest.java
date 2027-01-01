@@ -11,6 +11,9 @@ import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -41,14 +44,17 @@ class FlowTest extends IntegrationTest {
         return mvc.perform(builder);
     }
 
-    private static String project(String platform, String keys) {
+    private static String project(String platform, String... keys) {
+        String list = Stream.of(keys).map(k -> "\"" + k + "\"").collect(Collectors.joining(","));
         return """
-                {"name":"Tetris","platform":"%s","keysAvailable":%s,"systemRequirements":"Any",
-                 "rewards":"Skin","endDate":"2027-01-01","version":""}""".formatted(platform, keys);
+                {"name":"Tetris","platform":"%s","newKeys":[%s],"systemRequirements":"Any",
+                 "rewards":"Skin","endDate":"2027-01-01","version":""}""".formatted(platform, list);
     }
 
     private UUID createProject(String platform, int keys) throws Exception {
-        call(HttpMethod.POST, "/api/projects", developer, project(platform, "" + keys)).andExpect(status().isCreated());
+        String[] codes = IntStream.rangeClosed(1, keys).mapToObj(i -> "STEAM-" + i).toArray(String[]::new);
+        call(HttpMethod.POST, "/api/projects", developer, project(platform, codes)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.keysAvailable").value(keys));
         return jdbc.queryForObject("SELECT id FROM projects", UUID.class);
     }
 
@@ -59,36 +65,62 @@ class FlowTest extends IntegrationTest {
     }
 
     private int keysLeft() {
-        return jdbc.queryForObject("SELECT keys_available FROM projects", Integer.class);
+        return jdbc.queryForObject("SELECT count(*) FROM project_keys WHERE application_id IS NULL", Integer.class);
     }
 
     @Test
     void permissoesEValidacaoDeProjetos() throws Exception {
-        call(HttpMethod.POST, "/api/projects", player, project("PC", "1")).andExpect(status().isForbidden());
-        for (String bad : List.of(project("PC", "-1"), project("PC", "1.5"), project("Atari", "1"))) {
+        call(HttpMethod.POST, "/api/projects", player, project("PC", "A")).andExpect(status().isForbidden());
+        for (String bad : List.of(project("Atari", "A"), project("PC", "X".repeat(201)))) {
             call(HttpMethod.POST, "/api/projects", developer, bad).andExpect(status().isBadRequest());
         }
         UUID id = createProject("PC", 1);
         assertEquals("Alpha/Beta", jdbc.queryForObject("SELECT version FROM projects", String.class));
         MockHttpSession other = sessionFor("other@x.com", "developer");
-        call(HttpMethod.PUT, "/api/projects/" + id, other, project("PC", "9")).andExpect(status().isForbidden());
-        call(HttpMethod.PUT, "/api/projects/" + id, developer,
-                project("PC", "9").replace("\"version\":\"\"", "\"version\":\"\",\"previousKeys\":1"))
-                .andExpect(status().isOk());
-        assertEquals(9, keysLeft());
+        call(HttpMethod.PUT, "/api/projects/" + id, other, project("PC", "B")).andExpect(status().isForbidden());
+        call(HttpMethod.GET, "/api/projects/" + id + "/keys", other, null).andExpect(status().isForbidden());
+        call(HttpMethod.GET, "/api/projects/" + id + "/keys", player, null).andExpect(status().isForbidden());
     }
 
     @Test
-    void edicaoComContagemAntigaNaoRepoeChaves() throws Exception {
+    void editarJuntaChavesSemRepetirNemContarLinhasVazias() throws Exception {
+        UUID id = createProject("PC", 1);
+        call(HttpMethod.PUT, "/api/projects/" + id, developer, project("PC", "STEAM-1", " B ", "B", "", "  "))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.keysAvailable").value(2));
+    }
+
+    @Test
+    void chaveEntregueNaoVoltaNemSeApaga() throws Exception {
         UUID id = createProject("PC", 2);
         UUID application = apply(id, player);
         call(HttpMethod.POST, "/api/applications/" + application + "/approve", developer, null)
                 .andExpect(status().isOk());
+        String given = jdbc.queryForObject("SELECT key_code FROM applications", String.class);
 
-        // The form was opened when there were still 2 keys.
-        String stale = project("PC", "2").replace("\"version\":\"\"", "\"version\":\"\",\"previousKeys\":2");
-        call(HttpMethod.PUT, "/api/projects/" + id, developer, stale).andExpect(status().isConflict());
-        assertEquals(1, keysLeft());
+        call(HttpMethod.PUT, "/api/projects/" + id, developer, project("PC", given))
+                .andExpect(jsonPath("$.keysAvailable").value(1));
+        call(HttpMethod.GET, "/api/projects/" + id + "/keys", developer, null)
+                .andExpect(jsonPath("$.length()").value(1));
+
+        String delete = "/api/projects/" + id + "/keys/";
+        UUID used = jdbc.queryForObject("SELECT id FROM project_keys WHERE application_id IS NOT NULL", UUID.class);
+        UUID unused = jdbc.queryForObject("SELECT id FROM project_keys WHERE application_id IS NULL", UUID.class);
+        call(HttpMethod.DELETE, delete + used, developer, null).andExpect(status().isNotFound());
+        call(HttpMethod.DELETE, delete + unused, developer, null).andExpect(status().isNoContent());
+        assertEquals(0, keysLeft());
+    }
+
+    @Test
+    void aprovarSemChavesAvisaOProgramador() throws Exception {
+        UUID id = createProject("PC", 1);
+        UUID application = apply(id, player);
+        UUID key = jdbc.queryForObject("SELECT id FROM project_keys", UUID.class);
+        call(HttpMethod.DELETE, "/api/projects/" + id + "/keys/" + key, developer, null)
+                .andExpect(status().isNoContent());
+
+        call(HttpMethod.POST, "/api/applications/" + application + "/approve", developer, null)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("No keys left. Add more keys to this project."));
     }
 
     @Test
@@ -120,8 +152,7 @@ class FlowTest extends IntegrationTest {
                 .andExpect(jsonPath("$.status").value("approved"));
         call(HttpMethod.POST, approve, developer, null).andExpect(status().isConflict());
         assertEquals(1, keysLeft());
-        assertTrue(jdbc.queryForObject("SELECT key_code FROM applications", String.class)
-                .matches("BFORGE-[A-Z0-9]{5}-[A-Z0-9]{5}"));
+        assertTrue(jdbc.queryForObject("SELECT key_code FROM applications", String.class).startsWith("STEAM-"));
 
         call(HttpMethod.GET, "/api/applications/mine", sessionFor("rui@x.com", "player"), null)
                 .andExpect(jsonPath("$.length()").value(0));

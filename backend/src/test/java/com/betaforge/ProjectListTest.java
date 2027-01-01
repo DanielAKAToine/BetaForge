@@ -20,9 +20,13 @@ class ProjectListTest extends IntegrationTest {
                 INSERT INTO users (id, email, password_hash, first_name, last_name, birthdate, profile_type)
                 VALUES ('00000000-0000-0000-0000-000000000001', 'dev@x.com', 'x', 'Ana', 'Dev', '1990-01-01', 'DEVELOPER')""");
         jdbc.update("""
-                INSERT INTO projects (id, owner_id, name, platform, keys_available, system_requirements, rewards, end_date, version)
+                INSERT INTO projects (id, owner_id, name, platform, system_requirements, rewards, end_date, version)
                 VALUES ('00000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000001',
-                        'Tetris', 'PC', 3, 'Any', 'Skin', '2027-01-01', 'Beta')""");
+                        'Tetris', 'PC', 'Any', 'Skin', '2027-01-01', 'Beta')""");
+        jdbc.update("""
+                INSERT INTO project_keys (id, project_id, code)
+                SELECT gen_random_uuid(), '00000000-0000-0000-0000-000000000002', 'KEY-' || n
+                FROM generate_series(1, 3) n""");
 
         mvc.perform(get("/api/projects"))
                 .andExpect(status().isOk())

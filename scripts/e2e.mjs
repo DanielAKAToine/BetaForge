@@ -63,7 +63,7 @@ try {
     await dev.getByRole('button', { name: /Create New Project/ }).click();
     await dev.getByPlaceholder('e.g. SuperCars Extreme Racing').fill(GAME);
     await dev.locator('form select').selectOption('PC');
-    await dev.getByPlaceholder('e.g. 100').fill('3');
+    await dev.getByPlaceholder(/One key per line/).fill(`E2E-${run}`);
     await dev.getByPlaceholder(/GTX 1060/).fill('Any PC');
     await dev.getByPlaceholder(/Gift Card/).fill('A skin');
     await dev.locator('form input[type=date]').fill('2035-01-01');
@@ -82,6 +82,7 @@ try {
     await dev.goto(`${SITE}/applications`);
     await dev.getByRole('button', { name: /Approve/ }).click();
     const key = await dev.locator('code').innerText();
+    assert.equal(key, `E2E-${run}`);
     await tester.goto(`${SITE}/myapplications`);
     assert.equal(await tester.locator('code').innerText(), key);
 
