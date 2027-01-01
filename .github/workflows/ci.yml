@@ -1,7 +1,9 @@
 name: CI
 on:
   push:
-    branches: [backend-spring-boot]
+    branches: [backend-spring-boot, main]
+  pull_request:
+    branches: [main]
 
 permissions:
   contents: read
@@ -40,3 +42,27 @@ jobs:
       - run: bash scripts/smoke.sh
       - if: failure()
         run: docker compose logs --tail 100 backend
+
+  # The publishing setup: HTTPS (Caddy's local certificate), built site, secure cookie.
+  production:
+    runs-on: ubuntu-latest
+    env:
+      COMPOSE_FILE: compose.prod.yaml:deploy/compose.ci.yaml
+      DOMAIN: localhost
+      DB_PASSWORD: ci-only-password
+      MAIL_HOST: mailpit
+      MAIL_PORT: 1025
+      MAIL_FROM: no-reply@example.com
+      MAIL_SMTP_AUTH: "false"
+      MAIL_SMTP_TLS: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up -d --build
+      - run: API=https://localhost/api CURL_OPTS=-k bash scripts/smoke.sh
+      - name: Site, secure cookie and sender
+        run: |
+          curl -fsSk https://localhost/verify-email | grep -q 'id="root"'
+          curl -skD - -o /dev/null https://localhost/api/projects | grep -i '^set-cookie: XSRF-TOKEN' | grep -qi 'secure'
+          curl -fsS http://localhost:8025/api/v1/messages | jq -e '.messages[0].From.Address == "no-reply@example.com"'
+      - if: failure()
+        run: docker compose logs --tail 100

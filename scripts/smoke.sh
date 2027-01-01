@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # Register, confirm and log in against the running stack (docker compose up).
+# Other addresses: API=https://localhost/api CURL_OPTS=-k bash scripts/smoke.sh
 set -euo pipefail
-API=http://localhost:8080/api
-MAIL=http://localhost:8025/api/v1
+API=${API:-http://localhost:8080/api}
+MAIL=${MAIL:-http://localhost:8025/api/v1}
+# shellcheck disable=SC2086
+curl() { command curl ${CURL_OPTS:-} "$@"; }
 JAR=$(mktemp)
 EMAIL="smoke$$@example.com"
 

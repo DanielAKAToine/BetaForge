@@ -14,8 +14,11 @@ public class MailService {
 
     private final JavaMailSender sender;
     private final String frontendUrl;
+    private final String from;
 
-    public MailService(JavaMailSender sender, @Value("${betaforge.frontend-url}") String frontendUrl) {
+    public MailService(JavaMailSender sender, @Value("${betaforge.frontend-url}") String frontendUrl,
+                       @Value("${betaforge.mail-from}") String from) {
+        this.from = from;
         this.sender = sender;
         this.frontendUrl = frontendUrl;
     }
@@ -32,7 +35,7 @@ public class MailService {
 
     private void send(String to, String subject, String text) {
         SimpleMailMessage message = new SimpleMailMessage();
-        message.setFrom("no-reply@betaforge.local");
+        message.setFrom(from);
         message.setTo(to);
         message.setSubject(subject);
         message.setText(text);

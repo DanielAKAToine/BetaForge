@@ -1,0 +1,6 @@
+# Só para o teste automático: uma caixa de email falsa em vez do serviço real.
+services:
+  mailpit:
+    image: axllent/mailpit
+    ports:
+      - "127.0.0.1:8025:8025"

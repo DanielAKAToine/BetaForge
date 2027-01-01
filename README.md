@@ -24,5 +24,26 @@ mvn -f backend test          # backend (precisa de Java 25, Maven e Docker)
 ```
 O GitHub Actions corre os testes em cada envio para o ramo `backend-spring-boot`.
 
-## Antes de publicar online
-Esta configuração é só para o teu computador: a password da base de dados é de desenvolvimento e não há HTTPS. Para publicar é preciso mudar as passwords, usar HTTPS com cookie `secure`, configurar um serviço de email e fazer cópias de segurança.
+## Publicar online
+Precisas de:
+- um servidor Linux com Docker, com as portas 80 e 443 abertas;
+- um domínio com o registo DNS a apontar para o servidor;
+- um serviço de email com acesso SMTP.
+
+No servidor:
+```bash
+git clone https://github.com/DanielAKAToine/BetaForge.git
+cd BetaForge
+cp .env.prod.example .env.prod   # preenche o ficheiro
+docker compose -f compose.prod.yaml --env-file .env.prod up -d --build
+```
+O certificado HTTPS é pedido e renovado automaticamente.
+
+Cópia de segurança da base de dados (guarda o ficheiro fora do servidor):
+```bash
+docker compose -f compose.prod.yaml --env-file .env.prod exec -T db pg_dump -U betaforge betaforge > copia.sql
+```
+
+### O que ainda falta para um site aberto ao público
+- O registo diz quando um email já está registado.
+- Não há limite de pedidos de registo nem de recuperação de password, por isso podem ser usados para enviar muitos emails.
