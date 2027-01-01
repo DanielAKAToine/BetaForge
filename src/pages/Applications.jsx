@@ -4,6 +4,7 @@ import styles from './Applications.module.css';
 import { api } from '../api/client';
 import { useAuth } from '../auth/context';
 import ReviewModal from '../components/ReviewModal';
+import TesterSpecs from '../components/TesterSpecs';
 
 export default function Applications() {
     const [applications, setApplications] = useState([]);
@@ -84,6 +85,8 @@ export default function Applications() {
                                 <strong>💬 Tester Motivation / Specs:</strong>
                                 <p>{app.motivation || "No motivation provided."}</p>
                             </div>
+
+                            <TesterSpecs hardware={app.playerHardware} />
 
                             <div className={styles.cardActions}>
                                 {app.status === 'pending' ? (
