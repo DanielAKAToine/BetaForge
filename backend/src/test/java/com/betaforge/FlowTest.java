@@ -159,6 +159,16 @@ class FlowTest extends IntegrationTest {
     }
 
     @Test
+    void programadorVeOPcDeQuemSeCandidata() throws Exception {
+        call(HttpMethod.PUT, "/api/me/hardware", player,
+                "{\"discord\":\"ana\",\"hardware\":{\"os\":\"Windows 11\",\"cpu\":\"Ryzen 5\",\"gpu\":\"RTX 4060\",\"ram\":\"16GB\"}}");
+        apply(createProject("PC", 1), player);
+        call(HttpMethod.GET, "/api/applications/received", developer, null)
+                .andExpect(jsonPath("$[0].playerHardware.gpu").value("RTX 4060"))
+                .andExpect(jsonPath("$[0].playerHardware.ram").value("16GB"));
+    }
+
+    @Test
     void semChavesNaoHaCandidatura() throws Exception {
         UUID id = createProject("PC", 0);
         call(HttpMethod.POST, "/api/projects/" + id + "/applications", player, "{\"motivation\":\"x\"}")
