@@ -2,6 +2,8 @@ package com.betaforge.application;
 
 import com.betaforge.config.Guard;
 import com.betaforge.project.Project;
+import com.betaforge.project.ProjectKey;
+import com.betaforge.project.ProjectKeyRepository;
 import com.betaforge.project.ProjectRepository;
 import com.betaforge.review.ReviewRepository;
 import com.betaforge.user.User;
@@ -21,11 +23,11 @@ public class ApplicationService {
     private final ApplicationRepository applications;
     private final ProjectRepository projects;
     private final ReviewRepository reviews;
-    private final KeyGenerator keys;
+    private final ProjectKeyRepository keys;
     private final Clock clock;
 
     public ApplicationService(ApplicationRepository applications, ProjectRepository projects,
-                              ReviewRepository reviews, KeyGenerator keys, Clock clock) {
+                              ReviewRepository reviews, ProjectKeyRepository keys, Clock clock) {
         this.applications = applications;
         this.projects = projects;
         this.reviews = reviews;
@@ -38,7 +40,7 @@ public class ApplicationService {
         if (applications.existsByProjectIdAndPlayerId(projectId, player.getId())) {
             throw Guard.conflict(DUPLICATE);
         }
-        if (project.getKeysAvailable() <= 0) {
+        if (keys.countByProjectIdAndApplicationIdIsNull(projectId) == 0) {
             throw Guard.conflict("This project is out of keys.");
         }
         try {
@@ -67,11 +69,11 @@ public class ApplicationService {
         if (!approve) {
             application.reject();
         } else {
-            if (project.getKeysAvailable() <= 0) {
-                throw Guard.conflict("This project is out of keys.");
-            }
-            project.useKey();
-            application.approve(keys.next(), clock.instant());
+            // The project lock above means no one else can be taking a key now.
+            ProjectKey key = keys.findFirstByProjectIdAndApplicationIdIsNullOrderByCode(project.getId())
+                    .orElseThrow(() -> Guard.conflict("No keys left. Add more keys to this project."));
+            key.assignTo(application.getId());
+            application.approve(key.getCode(), clock.instant());
         }
         return response(application);
     }

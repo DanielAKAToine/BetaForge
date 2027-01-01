@@ -74,7 +74,8 @@ export default function ProjectsSection({ user, onUser }) {
         <ProjectModal
             project={modal.project}
             onSaved={handleSaved}
-            onReload={setProjects}
+            onKeyRemoved={(id) => setProjects(prev => prev.map(p =>
+                        p.id === id ? { ...p, keysAvailable: p.keysAvailable - 1 } : p))}
             onClose={() => setModal(null)}
         />
             )}

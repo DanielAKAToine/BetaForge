@@ -1,14 +1,14 @@
 import { useState } from 'react';
+import ProjectKeys from './ProjectKeys';
 import { toast } from 'react-toastify';
 import styles from '../../pages/Profile.module.css';
 import { api } from '../../api/client';
 
 /** Create (no project) or edit a project. Mount it only while open. */
-export default function ProjectModal({ project, onSaved, onReload, onClose }) {
-    const [previousKeys, setPreviousKeys] = useState(project?.keysAvailable ?? null);
+export default function ProjectModal({ project, onSaved, onKeyRemoved, onClose }) {
     const [newProjectName, setNewProjectName] = useState(project?.name ?? '');
     const [projectPlatform, setProjectPlatform] = useState(project?.platform ?? '');
-    const [projectKeysAmount, setProjectKeysAmount] = useState(project?.keysAvailable ?? '');
+    const [newKeys, setNewKeys] = useState('');
     const [systemRequirements, setSystemRequirements] = useState(project?.systemRequirements ?? '');
     const [rewards, setRewards] = useState(project?.rewards ?? '');
     const [endDate, setEndDate] = useState(project?.endDate ?? '');
@@ -17,7 +17,7 @@ export default function ProjectModal({ project, onSaved, onReload, onClose }) {
     const handleSaveProject = async (e) => {
         e.preventDefault();
 
-        if (!newProjectName.trim() || !projectPlatform || projectKeysAmount === '' || !systemRequirements.trim() || !rewards.trim() || !endDate) {
+        if (!newProjectName.trim() || !projectPlatform || !systemRequirements.trim() || !rewards.trim() || !endDate) {
             toast.error("Please fill in all required fields.");
             return;
         }
@@ -26,7 +26,7 @@ export default function ProjectModal({ project, onSaved, onReload, onClose }) {
             const projectData = {
                 name: newProjectName.trim(),
                 platform: projectPlatform,
-                keysAvailable: Number(projectKeysAmount),
+                newKeys: newKeys.split('\n').map(key => key.trim()).filter(Boolean),
                 systemRequirements: systemRequirements.trim(),
                 rewards: rewards.trim(),
                 endDate: endDate,
@@ -34,7 +34,7 @@ export default function ProjectModal({ project, onSaved, onReload, onClose }) {
             };
 
             if (project) {
-                const saved = await api(`/projects/${project.id}`, { method: 'PUT', body: { ...projectData, previousKeys } });
+                const saved = await api(`/projects/${project.id}`, { method: 'PUT', body: projectData });
                 onSaved(saved);
                 toast.success("Project updated successfully!");
             } else {
@@ -47,18 +47,7 @@ export default function ProjectModal({ project, onSaved, onReload, onClose }) {
         }
         catch (error) {
             console.error("Error saving project", error);
-            if (error.status !== 409) {
-                toast.error("Failed to save project. Try again later.");
-                return;
-            }
-            const latest = await api('/projects/mine');
-            onReload(latest);
-            const current = latest.find(proj => proj.id === project?.id);
-            if (current) {
-                setProjectKeysAmount(current.keysAvailable);
-                setPreviousKeys(current.keysAvailable);
-            }
-            toast.warn(error.message);
+            toast.error("Failed to save project. Try again later.");
         }
     };
 
@@ -96,16 +85,16 @@ export default function ProjectModal({ project, onSaved, onReload, onClose }) {
                     </div>
 
                     <div className={styles.modalInputGroup}>
-                        <label>Available Keys *</label>
-                        <input
-                            type="number"
-                            min="0"
-                            placeholder="e.g. 100"
-                            value={projectKeysAmount}
-                            onChange={(e) => setProjectKeysAmount(e.target.value)}
-                            required
+                        <label>{project ? "Add more keys" : "Keys"} (one per line)</label>
+                        <textarea
+                            placeholder={"One key per line, e.g.\nAAAAA-BBBBB-CCCCC"}
+                            value={newKeys}
+                            onChange={(e) => setNewKeys(e.target.value)}
+                            className={styles.modalTextarea}
                         />
                     </div>
+
+                    {project && <ProjectKeys projectId={project.id} onRemoved={onKeyRemoved} />}
 
                     <div className={styles.modalInputGroup}>
                         <label>System Requirements *</label>

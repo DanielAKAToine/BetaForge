@@ -7,9 +7,9 @@ public record ProjectResponse(UUID id, String name, String platform, int keysAva
                               String systemRequirements, String rewards, LocalDate endDate,
                               String version, UUID developerId, String studioName) {
 
-    static ProjectResponse from(Project p) {
+    static ProjectResponse from(Project p, long keysAvailable) {
         String studio = p.getOwner().getStudioName();
-        return new ProjectResponse(p.getId(), p.getName(), p.getPlatform(), p.getKeysAvailable(),
+        return new ProjectResponse(p.getId(), p.getName(), p.getPlatform(), (int) keysAvailable,
                 p.getSystemRequirements(), p.getRewards(), p.getEndDate(), p.getVersion(),
                 p.getOwner().getId(),
                 studio == null || studio.isBlank() ? "Independent Developer" : studio);

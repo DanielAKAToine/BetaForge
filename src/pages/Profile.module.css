@@ -564,3 +564,35 @@
   background: #ff3333;
   color: #fff;
 }
+/* Chaves por usar */
+.keyList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 140px;
+  overflow-y: auto;
+}
+
+.keyList li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-bottom: 1px solid #333;
+  overflow-wrap: anywhere;
+}
+
+.keyList button {
+  background: none;
+  border: none;
+  color: #ff0055;
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+
+/* O formulário do projeto tem de caber no ecrã */
+.modalContent {
+  max-height: 90vh;
+  overflow-y: auto;
+}

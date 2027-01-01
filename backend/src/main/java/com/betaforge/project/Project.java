@@ -21,7 +21,6 @@ public class Project {
     private User owner;
     private String name;
     private String platform;
-    private int keysAvailable;
     private String systemRequirements;
     private String rewards;
     private LocalDate endDate;
@@ -34,23 +33,20 @@ public class Project {
         this.owner = owner;
     }
 
-    public void update(String name, String platform, int keysAvailable, String systemRequirements,
+    public void update(String name, String platform, String systemRequirements,
                        String rewards, LocalDate endDate, String version) {
         this.name = name;
         this.platform = platform;
-        this.keysAvailable = keysAvailable;
         this.systemRequirements = systemRequirements;
         this.rewards = rewards;
         this.endDate = endDate;
         this.version = version;
     }
 
-    public void useKey() { this.keysAvailable--; }
     public UUID getId() { return id; }
     public User getOwner() { return owner; }
     public String getName() { return name; }
     public String getPlatform() { return platform; }
-    public int getKeysAvailable() { return keysAvailable; }
     public String getSystemRequirements() { return systemRequirements; }
     public String getRewards() { return rewards; }
     public LocalDate getEndDate() { return endDate; }
