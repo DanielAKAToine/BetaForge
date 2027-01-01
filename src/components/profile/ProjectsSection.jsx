@@ -1,0 +1,83 @@
+import { useEffect, useState } from 'react';
+import { toast } from 'react-toastify';
+import styles from '../../pages/Profile.module.css';
+import { api } from '../../api/client';
+import ProjectModal from './ProjectModal';
+
+export default function ProjectsSection({ user, onUser }) {
+    const [projects, setProjects] = useState([]);
+    const [modal, setModal] = useState(null);
+
+    useEffect(() => {
+        api('/projects/mine')
+            .then(setProjects)
+            .catch(error => console.error("Couldn't load the projects", error));
+    }, []);
+
+    const handleSaved = (saved) => setProjects(prev => prev.some(p => p.id === saved.id)
+        ? prev.map(p => p.id === saved.id ? saved : p)
+        : [...prev, saved]);
+
+    const handleSetMainProject = async (projectName) => {
+        try {
+            onUser(await api('/me/main-project', { method: 'PUT', body: { name: projectName } }));
+            toast.success(`"${projectName}" set as Main Project!`);
+        } catch (error) {
+            console.error("Error updating main project:", error);
+            toast.error("Failed to update Main Project.");
+        }
+    };
+
+    return (
+        <>
+            <div className={styles.myProjectsSection}>
+                <h3>My Projects</h3>
+                {projects.length === 0 ? (
+                    <p className={styles.noProjects}>No projects registered yet.</p>
+                ) : (
+                    <div className={styles.projectsGrid}>
+                        {projects.map((project) => {
+                            const isMain = user.mainProject === project.name;
+
+                            return (
+                                <div key={project.id} className={`${styles.projectCardItem} ${isMain ? styles.mainProjectCard : ''}`}>
+                                    <div className={styles.projectInfoText}>
+                                        <h4>{project.name}</h4>
+                                        <div className={styles.projectMetadata}>
+                                            <span className={styles.platformTag}>🎮 {project.platform || "N/A"}</span>
+                                            <span className={styles.keysTag}>🔑 {project.keysAvailable ?? 0} keys left</span>
+                                        </div>
+                                        {isMain && <span className={styles.mainBadge}>👑 Main Project</span>}
+                                    </div>
+                                    <div className={styles.projectActionsGrid}>
+                                        <button
+                                            onClick={() => setModal({ project })}
+                                            className={styles.editProjectIconBtn}>✏️ Edit</button>
+
+                                        {!isMain && (
+                                            <button
+                                                onClick={() => handleSetMainProject(project.name)}
+                                                className={styles.setMainBtn}> Set as Main </button>
+                                        )}
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                )}
+            </div>
+
+            <hr className={styles.divider} />
+            <button onClick={() => setModal({ project: null })} className={styles.createProjectBtn}>➕ Create New Project </button>
+
+            {modal && (
+        <ProjectModal
+            project={modal.project}
+            onSaved={handleSaved}
+            onReload={setProjects}
+            onClose={() => setModal(null)}
+        />
+            )}
+        </>
+    );
+}

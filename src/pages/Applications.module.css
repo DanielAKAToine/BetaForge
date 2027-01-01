@@ -177,3 +177,53 @@
     margin-top: 80px;
     font-size: 1.2rem;
 }
+.motivationBox {
+    background: rgba(0, 0, 0, 0.2);
+    padding: 12px;
+    border-radius: 6px;
+    margin: 12px 0;
+    font-size: 0.9rem;
+    border-left: 3px solid #ffaa00;
+}
+
+.motivationBox strong {
+    color: #ffaa00;
+    display: block;
+    margin-bottom: 4px;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+}
+
+.motivationBox p {
+    margin: 0;
+    color: #e4e4e7;
+    line-height: 1.4;
+}
+
+.approvedBlock {
+    width: 100%;
+}
+
+.reportRow {
+    margin-top: 12px;
+    display: flex;
+    justify-content: flex-end;
+}
+
+.reportBtn {
+    background: transparent;
+    border: 1px solid #00ffaa;
+    color: #00ffaa;
+    padding: 6px 14px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.85rem;
+    transition: all 0.2s ease;
+    box-shadow: 0 0 5px rgba(0, 255, 170, 0.1);
+}
+
+.reportBtn:hover {
+    background: rgba(0, 255, 170, 0.1);
+    box-shadow: 0 0 10px rgba(0, 255, 170, 0.3);
+}
