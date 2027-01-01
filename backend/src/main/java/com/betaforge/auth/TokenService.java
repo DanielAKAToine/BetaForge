@@ -43,6 +43,12 @@ public class TokenService {
         return tokens.findByTokenHash(hash).orElseThrow().getUser();
     }
 
+    /** Makes every unused link of this type stop working. */
+    @Transactional
+    public void invalidate(User user, TokenType type) {
+        tokens.markAllUsed(user, type, clock.instant());
+    }
+
     private static String sha256(String value) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");

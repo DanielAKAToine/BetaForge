@@ -23,23 +23,28 @@ public class LoginAttempts {
         this.clock = clock;
     }
 
-    boolean isBlocked(String email) {
-        return recent(email, failures.getOrDefault(email, List.of())).size() >= LIMIT;
-    }
-
-    void recordFailure(String email) {
+    /**
+     * Counts this attempt before the password is checked, in one atomic step, so parallel requests
+     * cannot all pass the limit. A correct password clears the count.
+     */
+    boolean tryAcquire(String email) {
+        boolean[] allowed = new boolean[1];
         failures.compute(email, (key, list) -> {
-            List<Instant> updated = new ArrayList<>(recent(key, list == null ? List.of() : list));
-            updated.add(clock.instant());
+            List<Instant> updated = new ArrayList<>(recent(list == null ? List.of() : list));
+            allowed[0] = updated.size() < LIMIT;
+            if (allowed[0]) {
+                updated.add(clock.instant());
+            }
             return updated;
         });
+        return allowed[0];
     }
 
     void clear(String email) {
         failures.remove(email);
     }
 
-    private List<Instant> recent(String email, List<Instant> all) {
+    private List<Instant> recent(List<Instant> all) {
         Instant since = clock.instant().minus(WINDOW);
         return all.stream().filter(t -> t.isAfter(since)).toList();
     }

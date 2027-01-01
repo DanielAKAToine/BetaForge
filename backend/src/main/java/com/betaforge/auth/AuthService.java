@@ -76,7 +76,7 @@ public class AuthService {
 
     @Transactional
     public void forgotPassword(String email) {
-        users.findByEmail(RegisterRequest.normalizeEmail(email))
+        users.findByEmail(RegisterRequest.normalizeEmail(email == null ? "" : email))
                 .ifPresent(user -> mail.sendPasswordReset(user.getEmail(), tokens.issue(user, TokenType.RESET)));
     }
 
@@ -86,6 +86,7 @@ public class AuthService {
         User user = tokens.consume(token, TokenType.RESET);
         user.setPasswordHash(encoder.encode(password));
         user.verifyEmail();
+        tokens.invalidate(user, TokenType.RESET);
     }
 
     private static void checkPassword(String password) {

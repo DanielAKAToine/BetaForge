@@ -8,6 +8,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.task.TaskExecutor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContext;
@@ -46,11 +48,14 @@ public class AuthController {
     private final LoginAttempts attempts;
     private final CurrentUser currentUser;
     private final Clock clock;
+    private final TaskExecutor executor;
     private final HttpSessionSecurityContextRepository contexts = new HttpSessionSecurityContextRepository();
     private final String dummyHash;
 
     public AuthController(AuthService auth, UserRepository users, PasswordEncoder encoder,
-                          LoginAttempts attempts, CurrentUser currentUser, Clock clock) {
+                          LoginAttempts attempts, CurrentUser currentUser, Clock clock,
+                          @Qualifier("applicationTaskExecutor") TaskExecutor executor) {
+        this.executor = executor;
         this.auth = auth;
         this.users = users;
         this.encoder = encoder;
@@ -75,7 +80,8 @@ public class AuthController {
     @PostMapping("/forgot-password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void forgotPassword(@RequestBody EmailRequest request) {
-        auth.forgotPassword(request.email());
+        // In the background, so the response takes the same time whether or not the account exists.
+        executor.execute(() -> auth.forgotPassword(request.email()));
     }
 
     @PostMapping("/reset-password")
@@ -87,7 +93,7 @@ public class AuthController {
     @PostMapping("/login")
     UserResponse login(@RequestBody LoginRequest login, HttpServletRequest request, HttpServletResponse response) {
         String email = RegisterRequest.normalizeEmail(login.email() == null ? "" : login.email());
-        if (attempts.isBlocked(email)) {
+        if (!attempts.tryAcquire(email)) {
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS,
                     "Too many failed login attempts. Account temporarily locked.");
         }
@@ -96,13 +102,12 @@ public class AuthController {
         boolean matches = password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length <= 72
                 && encoder.matches(password, user == null ? dummyHash : user.getPasswordHash());
         if (user == null || !matches) {
-            attempts.recordFailure(email);
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Invalid email or password.");
         }
+        attempts.clear(email);
         if (!user.isEmailVerified()) {
             throw new ApiException(HttpStatus.FORBIDDEN, "Please verify your email before logging in.");
         }
-        attempts.clear(email);
 
         HttpSession session = request.getSession(true);
         request.changeSessionId();
