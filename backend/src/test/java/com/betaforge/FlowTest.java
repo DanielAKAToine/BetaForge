@@ -4,6 +4,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -18,6 +19,9 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -228,6 +232,27 @@ class FlowTest extends IntegrationTest {
         jdbc.update("UPDATE projects SET end_date = ?", LocalDate.now(clock));
         call(HttpMethod.GET, "/api/projects", player, null).andExpect(jsonPath("$[0].ended").value(false));
         apply(id, player);
+    }
+
+    @Test
+    void avisosPorEmailDeCandidaturaNovaAprovadaERejeitada() throws Exception {
+        UUID id = createProject("PC", 1);
+        UUID first = apply(id, player);
+        expectEmail("dev@x.com", "New application for Tetris", "/applications");
+        call(HttpMethod.POST, "/api/applications/" + first + "/approve", developer, null);
+        expectEmail("ana@x.com", "You were accepted to test Tetris", "/myapplications");
+
+        MockHttpSession other = sessionFor("rui@x.com", "player");
+        call(HttpMethod.PUT, "/api/projects/" + id, developer, project("PC", "MORE-1"));
+        call(HttpMethod.POST, "/api/projects/" + id + "/applications", other, "{\"motivation\":\"x\"}");
+        UUID second = jdbc.queryForObject("SELECT id FROM applications WHERE id <> ?", UUID.class, first);
+        call(HttpMethod.POST, "/api/applications/" + second + "/reject", developer, null);
+        expectEmail("rui@x.com", "Your application for Tetris", "/myapplications");
+    }
+
+    private void expectEmail(String to, String subject, String page) {
+        verify(mailSender, timeout(5000)).send(argThat((SimpleMailMessage m) -> to.equals(m.getTo()[0])
+                && subject.equals(m.getSubject()) && m.getText().contains(page)));
     }
 
     @Test
