@@ -17,7 +17,6 @@ public record RegisterRequest(
         @NotNull LocalDate birthdate,
         @NotNull ProfileType profileType,
         String devType,
-        @Size(max = 200) String mainProject,
         @Size(max = 200) String studioName) {
 
     public RegisterRequest {

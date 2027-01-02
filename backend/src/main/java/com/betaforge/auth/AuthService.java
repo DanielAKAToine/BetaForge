@@ -46,9 +46,6 @@ public class AuthService {
             throw bad("Please enter a valid birthdate.");
         }
         boolean developer = request.profileType() == ProfileType.DEVELOPER;
-        if (developer && (request.mainProject() == null || request.mainProject().isBlank())) {
-            throw bad("Please specify your main project name.");
-        }
         if (users.findByEmail(request.email()).isPresent()) {
             throw new ApiException(HttpStatus.CONFLICT, TAKEN);
         }
@@ -59,7 +56,6 @@ public class AuthService {
             boolean studio = "studio".equals(request.devType());
             user.setDevType(studio ? "studio" : "independent");
             user.setStudioName(studio ? request.studioName() : null);
-            user.setMainProject(request.mainProject().trim());
         }
         try {
             users.saveAndFlush(user);

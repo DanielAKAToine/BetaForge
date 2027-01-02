@@ -4,7 +4,6 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import { toast } from 'react-toastify';
 
-
 export default function Register() {
     const navigate = useNavigate();
 
@@ -17,7 +16,6 @@ export default function Register() {
     const [profileType, setProfileType] = useState('player');
     const [loading, setLoading] = useState(false);
     const [devType, setDevType] = useState('independent');
-    const [mainProject, setMainProject] = useState('');
     const [studioName, setStudioName] = useState('');
 
     const [error, setError] = useState('');
@@ -41,12 +39,6 @@ export default function Register() {
             setError('Password must be at least 8 characters long, contain at least one uppercase letter and one number.');
             return;
         }
-
-        if (profileType === 'developer' && (!mainProject)) {
-            setError("Please specify your main project name.");
-            return;
-        }
-
 
         const today = new Date();
         const dob = new Date(birthdate);
@@ -72,7 +64,7 @@ export default function Register() {
         try {
             await api('/auth/register', {
                 method: 'POST',
-                body: { firstName, lastName, email, password, birthdate, profileType, devType, mainProject, studioName }
+                body: { firstName, lastName, email, password, birthdate, profileType, devType, studioName }
             });
             toast.success('Account created successfully! Please check your email to verify your account.')
             navigate('/login');
@@ -184,15 +176,6 @@ export default function Register() {
                                 />
                             </div>
                         )}
-
-                        <div className={styles.formGroup}>
-                            <label>Main Project Name *</label>
-                            <input
-                                type="text"
-                                value={mainProject}
-                                onChange={(e) => setMainProject(e.target.value)}
-                                placeholder="Enter your main project name" />
-                        </div>
                     </div>
                 )}
 
