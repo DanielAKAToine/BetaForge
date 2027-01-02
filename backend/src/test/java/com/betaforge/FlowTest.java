@@ -8,6 +8,7 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.ResultActions;
 
 import java.time.Duration;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -48,7 +49,7 @@ class FlowTest extends IntegrationTest {
         String list = Stream.of(keys).map(k -> "\"" + k + "\"").collect(Collectors.joining(","));
         return """
                 {"name":"Tetris","platform":"%s","newKeys":[%s],"systemRequirements":"Any",
-                 "rewards":"Skin","endDate":"2027-01-01","version":""}""".formatted(platform, list);
+                 "rewards":"Skin","endDate":"2035-01-01","version":""}""".formatted(platform, list);
     }
 
     private UUID createProject(String platform, int keys) throws Exception {
@@ -210,6 +211,23 @@ class FlowTest extends IntegrationTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message")
                         .value("Testers already have keys for this project. Close it instead."));
+    }
+
+    @Test
+    void projetoComPrazoTerminadoSaiDaListaENaoAceitaCandidaturas() throws Exception {
+        UUID id = createProject("PC", 2);
+        jdbc.update("UPDATE projects SET end_date = current_date - 1");
+
+        call(HttpMethod.GET, "/api/projects", player, null).andExpect(jsonPath("$.length()").value(0));
+        call(HttpMethod.GET, "/api/projects/mine", developer, null).andExpect(jsonPath("$[0].ended").value(true));
+        call(HttpMethod.POST, "/api/projects/" + id + "/applications", player, "{\"motivation\":\"x\"}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("The testing period of this project has ended."));
+
+        // The last day still counts.
+        jdbc.update("UPDATE projects SET end_date = ?", LocalDate.now(clock));
+        call(HttpMethod.GET, "/api/projects", player, null).andExpect(jsonPath("$[0].ended").value(false));
+        apply(id, player);
     }
 
     @Test
