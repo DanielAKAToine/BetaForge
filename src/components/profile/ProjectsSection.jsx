@@ -5,13 +5,16 @@ import { api } from '../../api/client';
 import ProjectModal from './ProjectModal';
 
 export default function ProjectsSection({ user, onUser }) {
-    const [projects, setProjects] = useState([]);
+    const [projects, setProjects] = useState(null);
     const [modal, setModal] = useState(null);
 
     useEffect(() => {
         api('/projects/mine')
             .then(setProjects)
-            .catch(error => console.error("Couldn't load the projects", error));
+            .catch(error => {
+                console.error("Couldn't load the projects", error);
+                setProjects([]);
+            });
     }, []);
 
     const handleSaved = (saved) => setProjects(prev => prev.some(p => p.id === saved.id)
@@ -55,7 +58,9 @@ export default function ProjectsSection({ user, onUser }) {
         <>
             <div className={styles.myProjectsSection}>
                 <h3>My Projects</h3>
-                {projects.length === 0 ? (
+                {projects === null ? (
+                        <p className={styles.noProjects}>Loading projects...</p>
+                    ) : projects.length === 0 ? (
                     <p className={styles.noProjects}>No projects registered yet.</p>
                 ) : (
                     <div className={styles.projectsGrid}>

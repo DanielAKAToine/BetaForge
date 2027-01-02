@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import ProjectKeys from './ProjectKeys';
+import { parseKeys } from '../../projects/parseKeys';
 import { toast } from 'react-toastify';
 import styles from '../../pages/Profile.module.css';
 import { api } from '../../api/client';
@@ -9,6 +10,7 @@ export default function ProjectModal({ project, onSaved, onKeyRemoved, onClose }
     const [newProjectName, setNewProjectName] = useState(project?.name ?? '');
     const [projectPlatform, setProjectPlatform] = useState(project?.platform ?? '');
     const [newKeys, setNewKeys] = useState('');
+    const [saving, setSaving] = useState(false);
     const [systemRequirements, setSystemRequirements] = useState(project?.systemRequirements ?? '');
     const [rewards, setRewards] = useState(project?.rewards ?? '');
     const [endDate, setEndDate] = useState(project?.endDate ?? '');
@@ -22,11 +24,18 @@ export default function ProjectModal({ project, onSaved, onKeyRemoved, onClose }
             return;
         }
 
+        const { keys, error: keysError } = parseKeys(newKeys);
+        if (keysError) {
+            toast.error(keysError);
+            return;
+        }
+
+        setSaving(true);
         try {
             const projectData = {
                 name: newProjectName.trim(),
                 platform: projectPlatform,
-                newKeys: newKeys.split('\n').map(key => key.trim()).filter(Boolean),
+                newKeys: keys,
                 systemRequirements: systemRequirements.trim(),
                 rewards: rewards.trim(),
                 endDate: endDate,
@@ -37,6 +46,8 @@ export default function ProjectModal({ project, onSaved, onKeyRemoved, onClose }
                 const saved = await api(`/projects/${project.id}`, { method: 'PUT', body: projectData });
                 onSaved(saved);
                 toast.success("Project updated successfully!");
+                const skipped = keys.length - (saved.keysAvailable - project.keysAvailable);
+                if (skipped > 0) toast.warn(`${skipped} of those keys were already in this project.`);
             } else {
                 const saved = await api('/projects', { method: 'POST', body: projectData });
                 onSaved(saved);
@@ -48,6 +59,7 @@ export default function ProjectModal({ project, onSaved, onKeyRemoved, onClose }
         catch (error) {
             console.error("Error saving project", error);
             toast.error("Failed to save project. Try again later.");
+            setSaving(false);
         }
     };
 
@@ -140,7 +152,7 @@ export default function ProjectModal({ project, onSaved, onKeyRemoved, onClose }
                     </div>
 
                     <div className={styles.modalActions}>
-                        <button type="submit" className={styles.saveBtn}>
+                        <button type="submit" className={styles.saveBtn} disabled={saving}>
                             {project ? "Save Changes" : "Create"}
                         </button>
                         <button type="button" onClick={onClose} className={styles.cancelBtn}>Cancel</button>

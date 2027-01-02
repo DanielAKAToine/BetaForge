@@ -4,7 +4,7 @@ import styles from '../../pages/Profile.module.css';
 import { api } from '../../api/client';
 
 export default function PlayerSection({ user, onUser }) {
-    const [playerApps, setPlayerApps] = useState([]);
+    const [playerApps, setPlayerApps] = useState(null);
     const [discord, setDiscord] = useState(user.discord || '');
     const [os, setOs] = useState(user.hardware?.os || '');
     const [cpu, setCpu] = useState(user.hardware?.cpu || '');
@@ -15,7 +15,10 @@ export default function PlayerSection({ user, onUser }) {
     useEffect(() => {
         api('/applications/mine')
             .then(setPlayerApps)
-            .catch(error => console.error("Couldn't load the applications", error));
+            .catch(error => {
+                console.error("Couldn't load the applications", error);
+                setPlayerApps([]);
+            });
     }, []);
 
     const handleUpdateHardware = async (e) => {
@@ -81,7 +84,9 @@ export default function PlayerSection({ user, onUser }) {
 
             <div className={styles.gamingHubSection}>
                 <h3>🎮 My Testing Games</h3>
-                {playerApps.length === 0 ? (
+                {playerApps === null ? (
+                    <p className={styles.noProjects}>Loading your playtests...</p>
+                ) : playerApps.length === 0 ? (
                     <p className={styles.noProjects}>You haven't applied to any playtests yet.</p>
                 ) : (
                     <div className={styles.miniAppsGrid}>

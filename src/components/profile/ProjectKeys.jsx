@@ -20,7 +20,14 @@ export default function ProjectKeys({ projectId, onRemoved }) {
             onRemoved(projectId);
         } catch (error) {
             console.error("Error removing key", error);
-            toast.error("Failed to remove the key. A tester may already have it.");
+            if (error.status !== 404) {
+                toast.error("Failed to remove the key.");
+                return;
+            }
+            // Handed to a tester (or removed elsewhere) since the list was loaded.
+            setKeys(prev => prev.filter(key => key.id !== id));
+            onRemoved(projectId);
+            toast.info("That key is no longer available: a tester may already have it.");
         }
     };
 
