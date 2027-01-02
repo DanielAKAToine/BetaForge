@@ -33,7 +33,6 @@ async function signUp(browser, type) {
     await page.getByPlaceholder('Re-enter your password').fill('Secret123');
     await page.locator('input[type=date]').fill('1990-01-01');
     await page.locator('select').first().selectOption(type);
-    if (type === 'developer') await page.getByPlaceholder('Enter your main project name').fill(GAME);
     await page.getByRole('button', { name: /Register Account/ }).click();
     await page.waitForURL('**/login');
 

@@ -88,7 +88,7 @@ public abstract class IntegrationTest {
     protected String registration(String email, String profileType) {
         return """
                 {"firstName":"Ana","lastName":"Silva","email":"%s","password":"Secret123",
-                 "birthdate":"1990-05-01","profileType":"%s","mainProject":"Tetris"}""".formatted(email, profileType);
+                 "birthdate":"1990-05-01","profileType":"%s"}""".formatted(email, profileType);
     }
 
     /** Token in the link of the last email sent. */
