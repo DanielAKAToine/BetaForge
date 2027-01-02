@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import ProjectKeys from './ProjectKeys';
+import ProjectImages from './ProjectImages';
 import { parseKeys } from '../../projects/parseKeys';
 import { toast } from 'react-toastify';
 import styles from '../../pages/Profile.module.css';
@@ -7,6 +8,9 @@ import { api } from '../../api/client';
 
 /** Create (no project) or edit a project. Mount it only while open. */
 export default function ProjectModal({ project, onSaved, onKeyRemoved, onClose }) {
+    const [description, setDescription] = useState(project?.description ?? '');
+    const [images, setImages] = useState(project?.images ?? []);
+    const [files, setFiles] = useState([]);
     const [newProjectName, setNewProjectName] = useState(project?.name ?? '');
     const [projectPlatform, setProjectPlatform] = useState(project?.platform ?? '');
     const [newKeys, setNewKeys] = useState('');
@@ -15,6 +19,34 @@ export default function ProjectModal({ project, onSaved, onKeyRemoved, onClose }
     const [rewards, setRewards] = useState(project?.rewards ?? '');
     const [endDate, setEndDate] = useState(project?.endDate ?? '');
     const [projectVersion, setProjectVersion] = useState(project?.version ?? '');
+
+    const handleRemoveImage = async (imageId) => {
+        try {
+            await api(`/projects/${project.id}/images/${imageId}`, { method: 'DELETE' });
+            const left = images.filter(id => id !== imageId);
+            setImages(left);
+            onSaved({ ...project, images: left });
+        } catch (error) {
+            console.error("Error removing image", error);
+            toast.error("Failed to remove the image.");
+        }
+    };
+
+    // The project is already saved at this point, so a failed picture is only reported.
+    const uploadImages = async (saved) => {
+        let latest = saved;
+        for (const file of files) {
+            const form = new FormData();
+            form.append('file', file);
+            try {
+                latest = await api(`/projects/${saved.id}/images`, { method: 'POST', body: form });
+            } catch (error) {
+                console.error("Error uploading image", error);
+                toast.error(`${file.name}: ${error.message}`);
+            }
+        }
+        return latest;
+    };
 
     const handleSaveProject = async (e) => {
         e.preventDefault();
@@ -39,18 +71,19 @@ export default function ProjectModal({ project, onSaved, onKeyRemoved, onClose }
                 systemRequirements: systemRequirements.trim(),
                 rewards: rewards.trim(),
                 endDate: endDate,
-                version: projectVersion.trim()
+                version: projectVersion.trim(),
+                description: description.trim()
             };
 
             if (project) {
                 const saved = await api(`/projects/${project.id}`, { method: 'PUT', body: projectData });
-                onSaved(saved);
+                onSaved(await uploadImages(saved));
                 toast.success("Project updated successfully!");
                 const skipped = keys.length - (saved.keysAvailable - project.keysAvailable);
                 if (skipped > 0) toast.warn(`${skipped} of those keys were already in this project.`);
             } else {
                 const saved = await api('/projects', { method: 'POST', body: projectData });
-                onSaved(saved);
+                onSaved(await uploadImages(saved));
                 toast.success("Project published successfully!");
             }
 
@@ -79,6 +112,19 @@ export default function ProjectModal({ project, onSaved, onKeyRemoved, onClose }
                             required
                         />
                     </div>
+
+                    <div className={styles.modalInputGroup}>
+                        <label>Description (Optional)</label>
+                        <textarea
+                            placeholder="Tell testers what the game is about"
+                            value={description}
+                            onChange={(e) => setDescription(e.target.value)}
+                            maxLength={4000}
+                            className={styles.modalTextarea}
+                        />
+                    </div>
+
+                    <ProjectImages saved={images} files={files} onFiles={setFiles} onRemove={handleRemoveImage} />
 
                     <div className={styles.modalInputGroup}>
                         <label>Testing Platform *</label>

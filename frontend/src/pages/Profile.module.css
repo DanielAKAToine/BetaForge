@@ -428,6 +428,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  text-decoration: none;
   transition: all 0.2s ease-in-out;
 }
 
@@ -617,4 +618,39 @@
   padding: 6px 14px;
   border-radius: 4px;
   cursor: pointer;
+}
+
+.imageList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+}
+
+.imageList li {
+  position: relative;
+}
+
+.imageList img {
+  width: 96px;
+  height: 54px;
+  object-fit: cover;
+  border-radius: 4px;
+  display: block;
+}
+
+.imageList button {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: none;
+  background: #ff0055;
+  color: #fff;
+  cursor: pointer;
+  line-height: 1;
 }

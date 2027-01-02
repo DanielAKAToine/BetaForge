@@ -333,3 +333,24 @@
 .filters input {
   width: min(320px, 100%);
 }
+
+.cover {
+    display: block;
+    width: calc(100% + 40px);
+    margin: -20px -20px 16px;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    border-radius: 7px 7px 0 0;
+}
+
+.detailsLink {
+    display: inline-block;
+    margin-bottom: 12px;
+    color: #00f2fe;
+    font-size: 0.9rem;
+    text-decoration: none;
+}
+
+.detailsLink:hover {
+    text-decoration: underline;
+}

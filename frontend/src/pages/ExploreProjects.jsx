@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import styles from './ExploreProjects.module.css';
 import { api } from '../api/client';
 import { useAuth } from '../auth/context';
 import { filterProjects } from '../projects/filterProjects';
+import ApplyAction from '../components/project/ApplyAction';
 
 export default function ExploreProjects() {
     const [projects, setProjects] = useState([]);
@@ -11,10 +13,6 @@ export default function ExploreProjects() {
     const { user, setUser } = useAuth();
     const userRole = user?.profileType ?? null;
     const favorites = user?.favoriteProjects ?? [];
-    const [isModalOpen, setIsModalOpen] = useState(false);
-    const [selectedProject, setSelectedProject] = useState(null);
-    const [motivation, setMotivation] = useState('');
-    const [submitting, setSubmitting] = useState(false);
     const [search, setSearch] = useState('');
     const [platform, setPlatform] = useState('');
 
@@ -45,52 +43,6 @@ export default function ExploreProjects() {
             setUser({ ...user, favoriteProjects: favorites });
             console.error("Error updating favorites:", error);
             toast.error("Failed to update favorites.");
-        }
-    };
-
-    const handleApplyClick = async (project) => {
-        try {
-            const mine = await api('/applications/mine');
-            if (mine.some(app => app.projectId === project.id)) {
-                toast.warn("You have already applied for this project!");
-                return;
-            }
-            setSelectedProject(project);
-            setMotivation('');
-            setIsModalOpen(true);
-        } catch (error) {
-            console.error("Error checking existing application:", error);
-            toast.error("Something went wrong. Please try again.");
-        }
-    };
-
-    const handleSubmitApplication = async (e) => {
-        e.preventDefault();
-
-        if (!motivation.trim()) {
-            toast.error("Please enter your motivation or specs. It cannot be empty!");
-            return;
-        }
-
-        if (!user || !selectedProject) return;
-
-        setSubmitting(true);
-
-        try {
-            await api(`/projects/${selectedProject.id}/applications`, {
-                method: 'POST',
-                body: { motivation: motivation.trim() }
-            });
-
-            toast.success(`⚡ Application sent for ${selectedProject.name}!`);
-            setIsModalOpen(false);
-            setSelectedProject(null);
-            setMotivation('');
-        } catch (error) {
-            console.error("Error saving application:", error);
-            toast.error(error.message);
-        } finally {
-            setSubmitting(false);
         }
     };
 
@@ -139,6 +91,10 @@ export default function ExploreProjects() {
 
                         return (
                             <div key={project.id} className={`${styles.projectCard} ${isFavorite ? styles.favoritedCard : ''}`}>
+                                {project.images?.length > 0 && (
+                                    <img className={styles.cover} src={`/api/images/${project.images[0]}`}
+                                         alt={`${project.name} screenshot`} loading="lazy" />
+                                )}
                                 <div className={styles.cardHeader}>
                                     <div className={styles.titleContainer}>
                                         <h3>{project.name}</h3>
@@ -187,69 +143,12 @@ export default function ExploreProjects() {
                                     </div>
                                 </div>
                                 <div className={styles.cardActions}>
-                                    {userRole === 'player' ? (
-                                        <button
-                                            className={styles.applyBtn}
-                                            onClick={() => handleApplyClick(project)}
-                                            disabled={project.keysAvailable <= 0}
-                                        >
-                                            {project.keysAvailable > 0 ? "⚡ Apply for Playtest" : "❌ Out of Keys"}
-                                        </button>
-                                    ) : userRole === 'developer' ? (
-                                        <span className={styles.devNotice}>🔒 View Only (Developer Account)</span>
-                                    ) : (
-                                        <span className={styles.visitorNotice}>🔑 Login as Player to Apply</span>
-                                    )}
+                                    <Link to={`/projects/${project.id}`} className={styles.detailsLink}>View details</Link>
+                                    <ApplyAction project={project} userRole={userRole} />
                                 </div>
                             </div>
                         );
                     })}
-                </div>
-            )}
-
-            {isModalOpen && selectedProject && (
-                <div className={styles.modalOverlay}>
-                    <div className={styles.modalContent}>
-                        <h3>Apply for {selectedProject.name}</h3>
-                        <p className={styles.modalSubtitle}>
-                            The developer needs to know your motivation or system specs before assigning a testing key.
-                        </p>
-
-                        <form onSubmit={handleSubmitApplication}>
-                            <div className={styles.formGroup}>
-                                <label htmlFor="motivation">
-                                    Why do you want to test this game? / PC or Console Specs:
-                                </label>
-                                <textarea
-                                    id="motivation"
-                                    rows="5"
-                                    value={motivation}
-                                    onChange={(e) => setMotivation(e.target.value)}
-                                    placeholder="Examples: 'I love roguelikes and I can test daily.' or 'PC Specs: RTX 3060, Ryzem 5, 16GB RAM...'"
-                                    disabled={submitting}
-                                    required
-                                />
-                            </div>
-
-                            <div className={styles.modalActions}>
-                                <button
-                                    type="button"
-                                    className={styles.cancelBtn}
-                                    onClick={() => setIsModalOpen(false)}
-                                    disabled={submitting}
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    type="submit"
-                                    className={styles.submitBtn}
-                                    disabled={submitting}
-                                >
-                                    {submitting ? "Sending..." : "Submit Application 🚀"}
-                                </button>
-                            </div>
-                        </form>
-                    </div>
                 </div>
             )}
         </div>

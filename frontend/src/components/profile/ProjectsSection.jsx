@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import styles from '../../pages/Profile.module.css';
 import { api } from '../../api/client';
@@ -80,6 +81,7 @@ export default function ProjectsSection({ user, onUser }) {
                                             {project.ended && <span className={styles.closedBadge}>Ended</span>}
                                     </div>
                                     <div className={styles.projectActionsGrid}>
+                                        <Link to={`/projects/${project.id}`} className={styles.editProjectIconBtn}>View page</Link>
                                         <button
                                             onClick={() => setModal({ project })}
                                             className={styles.editProjectIconBtn}>✏️ Edit</button>

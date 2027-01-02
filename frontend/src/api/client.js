@@ -10,14 +10,16 @@ export async function api(path, { method = 'GET', body } = {}) {
     }
 
     const headers = {};
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    // A file upload goes as it is; the browser sets its Content-Type.
+    const isForm = body instanceof FormData;
+    if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
     if (method !== 'GET') headers['X-XSRF-TOKEN'] = csrfToken() ?? '';
 
     const response = await fetch(`/api${path}`, {
         method,
         headers,
         credentials: 'same-origin',
-        body: body === undefined ? undefined : JSON.stringify(body)
+        body: body === undefined || isForm ? body : JSON.stringify(body)
     });
     const text = await response.text();
     let data;
