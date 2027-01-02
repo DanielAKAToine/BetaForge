@@ -1,7 +1,7 @@
 name: CI
 on:
   push:
-    branches: [backend-spring-boot, melhorias, main]
+    branches: [backend-spring-boot, melhorias, organizar-e-melhorar, main]
   pull_request:
     branches: [main]
 
@@ -22,12 +22,16 @@ jobs:
 
   frontend:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm test
       - run: npm run lint
@@ -44,12 +48,16 @@ jobs:
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+        working-directory: frontend
       - run: npx playwright install --with-deps chromium
-      - run: |
+        working-directory: frontend
+      - working-directory: frontend
+        run: |
           npm run dev > vite.log 2>&1 &
           for i in $(seq 1 30); do curl -fs http://localhost:5173 >/dev/null && break; sleep 1; done
-          node scripts/e2e.mjs
+          node e2e/e2e.mjs
       - if: failure()
         run: docker compose logs --tail 100 backend
 

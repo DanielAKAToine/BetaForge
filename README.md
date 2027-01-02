@@ -2,6 +2,14 @@
 
 Plataforma que liga programadores de jogos a testers. Frontend em React (Vite), backend em Java com Spring Boot e base de dados PostgreSQL.
 
+## Pastas
+| Pasta | O que tem |
+|---|---|
+| `frontend/` | o site (React): páginas, componentes e o teste no browser |
+| `backend/` | o servidor (Java e Spring Boot) e a base de dados |
+| `deploy/` | ficheiros para publicar num servidor |
+| `scripts/` | teste rápido do servidor |
+
 ## Requisitos
 - Docker (com Docker Compose)
 - Node.js 22
@@ -9,6 +17,11 @@ Plataforma que liga programadores de jogos a testers. Frontend em React (Vite), 
 ## Arrancar
 ```bash
 docker compose up --build    # backend (8080), PostgreSQL e caixa de email de testes
+```
+
+Noutro terminal:
+```bash
+cd frontend
 npm install
 npm run dev                  # site em http://localhost:5173
 ```
@@ -19,10 +32,10 @@ A base de dados começa vazia. Para a apagar e recomeçar (perde todos os dados)
 
 ## Testes
 ```bash
-npm test                     # frontend
+cd frontend && npm test      # frontend
 mvn -f backend test          # backend (precisa de Java 25, Maven e Docker)
 ```
-O GitHub Actions corre os testes em cada envio para o ramo `backend-spring-boot`.
+O GitHub Actions corre os testes em cada envio para o GitHub.
 
 ## Publicar online
 Precisas de:

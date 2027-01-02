@@ -1,10 +1,10 @@
 FROM node:22 AS build
 WORKDIR /app
-COPY package.json package-lock.json ./
+COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
-COPY index.html vite.config.js ./
-COPY public ./public
-COPY src ./src
+COPY frontend/index.html frontend/vite.config.js ./
+COPY frontend/public ./public
+COPY frontend/src ./src
 RUN npm run build
 
 FROM caddy:2
