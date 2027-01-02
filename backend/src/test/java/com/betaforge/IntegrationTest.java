@@ -57,7 +57,7 @@ public abstract class IntegrationTest {
 
     // One container for the whole test run, shared by the cached Spring context.
     @ServiceConnection
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17");
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17-alpine");
 
     static {
         POSTGRES.start();

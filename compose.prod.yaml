@@ -3,14 +3,14 @@ name: betaforge-prod
 
 services:
   db:
-    image: postgres:17
+    image: postgres:17-alpine
     restart: unless-stopped
     environment:
       POSTGRES_DB: betaforge
       POSTGRES_USER: betaforge
       POSTGRES_PASSWORD: ${DB_PASSWORD:?define DB_PASSWORD}
     volumes:
-      - db-data:/var/lib/postgresql/data
+      - db-data-alpine:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U betaforge"]
       interval: 5s
@@ -54,5 +54,5 @@ services:
       - backend
 
 volumes:
-  db-data:
+  db-data-alpine:
   caddy-data:

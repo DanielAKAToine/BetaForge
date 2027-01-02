@@ -1,6 +1,6 @@
 services:
   db:
-    image: postgres:17
+    image: postgres:17-alpine
     environment:
       POSTGRES_DB: betaforge
       POSTGRES_USER: betaforge
@@ -8,7 +8,7 @@ services:
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
-      - db-data:/var/lib/postgresql/data
+      - db-data-alpine:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U betaforge"]
       interval: 5s
@@ -34,4 +34,4 @@ services:
         condition: service_started
 
 volumes:
-  db-data:
+  db-data-alpine:
