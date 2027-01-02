@@ -36,7 +36,11 @@ public class ApplicationService {
         this.clock = clock;
     }
 
-    void apply(User player, UUID projectId, String motivation) {
+    /** What the developer needs to be told about a new application. */
+    record NewApplication(String developerEmail, String projectName) {
+    }
+
+    NewApplication apply(User player, UUID projectId, String motivation) {
         Project project = projects.findById(projectId).orElseThrow(Guard::notFound);
         if (applications.existsByProjectIdAndPlayerId(projectId, player.getId())) {
             throw Guard.conflict(DUPLICATE);
@@ -55,6 +59,7 @@ public class ApplicationService {
         } catch (DataIntegrityViolationException e) {
             throw Guard.conflict(DUPLICATE);
         }
+        return new NewApplication(project.getOwner().getEmail(), project.getName());
     }
 
     List<ApplicationResponse> mine(User player) {

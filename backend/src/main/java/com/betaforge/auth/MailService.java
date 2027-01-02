@@ -33,6 +33,21 @@ public class MailService {
                 "Choose a new password (link valid for 1 hour):\n" + frontendUrl + "/reset-password?token=" + token);
     }
 
+    public void sendNewApplication(String to, String projectName) {
+        send(to, "New application for " + projectName,
+                "Someone wants to test " + projectName + ". See the application:\n" + frontendUrl + "/applications");
+    }
+
+    public void sendDecision(String to, String projectName, boolean approved) {
+        String link = frontendUrl + "/myapplications";
+        if (approved) {
+            send(to, "You were accepted to test " + projectName, "Your key is waiting for you:\n" + link);
+        } else {
+            send(to, "Your application for " + projectName,
+                    "The developer did not select you this time. See your applications:\n" + link);
+        }
+    }
+
     private void send(String to, String subject, String text) {
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(from);
