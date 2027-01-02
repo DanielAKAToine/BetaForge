@@ -1,4 +1,9 @@
 spring:
+  servlet:
+    multipart:
+      # A little above the 2 MB limit, so the application can answer with its own message.
+      max-file-size: 3MB
+      max-request-size: 4MB
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/betaforge}
     username: ${DB_USER:betaforge}
@@ -15,6 +20,8 @@ spring:
       mail.smtp.timeout: 10000
       mail.smtp.writetimeout: 10000
 server:
+  tomcat:
+    max-swallow-size: 5MB
   servlet:
     session:
       timeout: 60m

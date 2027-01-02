@@ -26,6 +26,7 @@ public class Project {
     private LocalDate endDate;
     private String version;
     private boolean closed;
+    private String description = "";
 
     protected Project() {
     }
@@ -46,6 +47,8 @@ public class Project {
 
     public void setClosed(boolean closed) { this.closed = closed; }
     public boolean isClosed() { return closed; }
+    public void setDescription(String description) { this.description = description; }
+    public String getDescription() { return description; }
     /** The end date is the last day on which testers can apply. */
     public boolean hasEnded(LocalDate today) { return endDate.isBefore(today); }
 

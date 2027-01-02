@@ -22,7 +22,9 @@ public class SecurityConfig {
                 .addFilterAfter(new SessionExpiryFilter(users, clock), SecurityContextHolderFilter.class)
                 .csrf(csrf -> csrf.spa())
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.GET, "/api/projects").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/projects/mine").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/projects", "/api/projects/{id}", "/api/images/{id}")
+                        .permitAll()
                         .requestMatchers("/api/auth/**", "/error").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(errors -> errors

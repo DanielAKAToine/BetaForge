@@ -15,6 +15,9 @@ public interface ProjectRepository extends JpaRepository<Project, UUID> {
     @Query("select p from Project p join fetch p.owner where p.closed = false and p.endDate >= :today order by p.name")
     List<Project> findOpenWithOwner(LocalDate today);
 
+    @Query("select p from Project p join fetch p.owner where p.id = :id")
+    Optional<Project> findWithOwner(UUID id);
+
     @Query("select p from Project p join fetch p.owner o where o.id = :ownerId order by p.name")
     List<Project> findByOwner(UUID ownerId);
 
