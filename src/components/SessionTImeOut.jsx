@@ -1,48 +1,38 @@
 import { useEffect } from 'react';
-import { auth } from '../firebase/config';
-import { signOut } from 'firebase/auth';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import { api } from '../api/client';
+import { useAuth } from '../auth/context';
+import { sessionChanged } from '../auth/sessionChange';
 
+// The server ends the session one hour after login. This notices and tells the user.
 export default function SessionTimeout() {
     const navigate = useNavigate();
+    const { user, setUser } = useAuth();
+    const userId = user?.id;
 
     useEffect(() => {
-        const TIMEOUT_LIMIT = 60 * 60 * 1000;
-        const handleLogout = async () => {
-            try {
-                await signOut(auth);
-                localStorage.removeItem('login_time');
-                toast.warning("Sua sessão expirou após 1 hora. Por favor, faça login novamente.");
-                navigate('/login');
-            } catch (error) {
-                console.error("Erro ao fazer logout por timeout:", error);
-            }
+        if (!userId) return;
+
+        const expire = () => {
+            setUser(null);
+            toast.warning("A sua sessão terminou. Por favor, faça login novamente.", { toastId: 'expired' });
+            navigate('/login');
         };
-        const unsubscribe = auth.onAuthStateChanged((user) => {
-            if (user) {
-                if (!localStorage.getItem('login_time')) {
-                    localStorage.setItem('login_time', Date.now().toString());
-                }
-                const loginTime = parseInt(localStorage.getItem('login_time') || '0', 10);
-                const timePassed = Date.now() - loginTime;
+        window.addEventListener('api:unauthorized', expire);
+        // Another tab may have logged out or switched account: reload so no page keeps the old data.
+        const check = () => api('/auth/me')
+            .then(fresh => { if (sessionChanged({ id: userId }, fresh)) window.location.reload(); })
+            .catch(() => {});
+        const interval = setInterval(check, 60 * 1000);
+        window.addEventListener('focus', check);
 
-                if (timePassed >= TIMEOUT_LIMIT) {
-                    handleLogout();
-                } else {
-                    const timeLeft = TIMEOUT_LIMIT - timePassed;
-                    const timer = setTimeout(() => {
-                        handleLogout();
-                    }, timeLeft);
-                    return () => clearTimeout(timer);
-                }
-            } else {
-                localStorage.removeItem('login_time');
-            }
-        });
-
-        return () => unsubscribe();
-    }, [navigate]);
+        return () => {
+            window.removeEventListener('api:unauthorized', expire);
+            clearInterval(interval);
+            window.removeEventListener('focus', check);
+        };
+    }, [userId, navigate, setUser]);
 
     return null;
 }

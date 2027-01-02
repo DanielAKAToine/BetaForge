@@ -1,18 +1,49 @@
-# React + Vite
+# BetaForge
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Plataforma que liga programadores de jogos a testers. Frontend em React (Vite), backend em Java com Spring Boot e base de dados PostgreSQL.
 
-Currently, two official plugins are available:
+## Requisitos
+- Docker (com Docker Compose)
+- Node.js 22
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Arrancar
+```bash
+docker compose up --build    # backend (8080), PostgreSQL e caixa de email de testes
+npm install
+npm run dev                  # site em http://localhost:5173
+```
 
-## React Compiler
+Os emails de confirmação e de recuperação de password não são enviados de verdade: aparecem em http://localhost:8025 (Mailpit).
 
-The React Compiler is enabled on this template. See [this documentation](https://react.dev/learn/react-compiler) for more information.
+A base de dados começa vazia. Para a apagar e recomeçar (perde todos os dados): `docker compose down -v`.
 
-Note: This will impact Vite dev & build performances.
+## Testes
+```bash
+npm test                     # frontend
+mvn -f backend test          # backend (precisa de Java 25, Maven e Docker)
+```
+O GitHub Actions corre os testes em cada envio para o ramo `backend-spring-boot`.
 
-## Expanding the ESLint configuration
+## Publicar online
+Precisas de:
+- um servidor Linux com Docker, com as portas 80 e 443 abertas;
+- um domínio com o registo DNS a apontar para o servidor;
+- um serviço de email com acesso SMTP.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+No servidor:
+```bash
+git clone https://github.com/DanielAKAToine/BetaForge.git
+cd BetaForge
+cp .env.prod.example .env.prod   # preenche o ficheiro
+docker compose -f compose.prod.yaml --env-file .env.prod up -d --build
+```
+O certificado HTTPS é pedido e renovado automaticamente.
+
+Cópia de segurança da base de dados (guarda o ficheiro fora do servidor):
+```bash
+docker compose -f compose.prod.yaml --env-file .env.prod exec -T db pg_dump -U betaforge betaforge > copia.sql
+```
+
+### O que ainda falta para um site aberto ao público
+- O registo diz quando um email já está registado.
+- Não há limite de pedidos de registo nem de recuperação de password, por isso podem ser usados para enviar muitos emails.

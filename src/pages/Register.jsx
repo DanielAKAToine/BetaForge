@@ -1,11 +1,8 @@
 import { useState } from 'react';
 import styles from './Register.module.css';
 import { useNavigate } from 'react-router-dom';
-import { createUserWithEmailAndPassword, signOut, sendEmailVerification } from 'firebase/auth';
-import { auth, db } from '../firebase/config';
+import { api } from '../api/client';
 import { toast } from 'react-toastify';
-import { doc, setDoc } from 'firebase/firestore';
-
 
 export default function Register() {
     const navigate = useNavigate();
@@ -19,7 +16,6 @@ export default function Register() {
     const [profileType, setProfileType] = useState('player');
     const [loading, setLoading] = useState(false);
     const [devType, setDevType] = useState('independent');
-    const [mainProject, setMainProject] = useState('');
     const [studioName, setStudioName] = useState('');
 
     const [error, setError] = useState('');
@@ -44,12 +40,6 @@ export default function Register() {
             return;
         }
 
-        if (profileType === 'developer' && (!mainProject)) {
-            setError("Please specify your main project name.");
-            return;
-        }
-
-
         const today = new Date();
         const dob = new Date(birthdate);
         let age = today.getFullYear() - dob.getFullYear();
@@ -72,37 +62,15 @@ export default function Register() {
         setLoading(true);
 
         try {
-            const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-            const user = userCredential.user;
-
-            await setDoc(doc(db, "users", user.uid), {
-                firstName: firstName,
-                lastName: lastName,
-                email: email,
-                birthdate: birthdate,
-                profileType: profileType,
-                createAt: new Date(),
-                ...(profileType === 'developer' && {
-                    devType: devType,
-                    mainProject: mainProject,
-                    studioName: devType === 'studio' ? studioName : null,
-                })
+            await api('/auth/register', {
+                method: 'POST',
+                body: { firstName, lastName, email, password, birthdate, profileType, devType, studioName }
             });
-
-            await sendEmailVerification(userCredential.user);
-            await signOut(auth);
             toast.success('Account created successfully! Please check your email to verify your account.')
             navigate('/login');
 
         } catch (err) {
-            console.error(err.code);
-            if (err.code === 'auth/email-already-in-use') {
-                setError('This email is already registered.');
-            } else if (err.code === 'auth/invalid-email') {
-                setError('Please enter a valid email address.');
-            } else {
-                setError('An error occurred during registration.');
-            }
+            setError(err.message);
         }
         finally {
             setLoading(false);
@@ -208,15 +176,6 @@ export default function Register() {
                                 />
                             </div>
                         )}
-
-                        <div className={styles.formGroup}>
-                            <label>Main Project Name *</label>
-                            <input
-                                type="text"
-                                value={mainProject}
-                                onChange={(e) => setMainProject(e.target.value)}
-                                placeholder="Enter your main project name" />
-                        </div>
                     </div>
                 )}
 
