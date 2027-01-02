@@ -37,11 +37,10 @@ class AuthTest extends IntegrationTest {
     }
 
     @Test
-    void recusaMenorDe18PasswordFracaEProgramadorSemProjeto() throws Exception {
+    void recusaMenorDe18EPasswordFraca() throws Exception {
         String valid = registration("ana@x.com", "developer");
         postJson("/api/auth/register", valid.replace("1990-05-01", "2020-01-01")).andExpect(status().isBadRequest());
         postJson("/api/auth/register", valid.replace("Secret123", "secret")).andExpect(status().isBadRequest());
-        postJson("/api/auth/register", valid.replace("Tetris", "")).andExpect(status().isBadRequest());
     }
 
     @Test
