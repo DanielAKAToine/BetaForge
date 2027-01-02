@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import styles from './Navbar.module.css';
 import { toast } from 'react-toastify';
@@ -6,6 +7,7 @@ import { useAuth } from '../auth/context';
 export default function Navbar() {
     const { user, logout } = useAuth();
     const navigate = useNavigate();
+    const [open, setOpen] = useState(false);
 
     const handleLogout = async (e) => {
         e.preventDefault();
@@ -25,7 +27,12 @@ export default function Navbar() {
             <div className={styles.logo}>
                 <Link to="/" className={styles.logo}>BetaForge</Link>
             </div>
-            <ul className={styles.navLinks}>
+            <button type="button" className={styles.menuButton} aria-label="Menu" aria-expanded={open}
+                    onClick={() => setOpen(!open)}>
+                {open ? '✕' : '☰'}
+            </button>
+            {/* Choosing anything in the menu closes it. */}
+            <ul className={`${styles.navLinks} ${open ? styles.open : ''}`} onClick={() => setOpen(false)}>
                 <li>
                     <Link to="/" className={styles.navLink}>Home</Link>
                 </li>
@@ -57,9 +64,9 @@ export default function Navbar() {
                 {user && (
 
                     <li>
-                        <span href="#logout" onClick={handleLogout} className={styles.logoutBtn}>
+                        <button type="button" onClick={handleLogout} className={styles.logoutBtn}>
                             Logout
-                        </span>
+                        </button>
                     </li>
                 )}
                 {!user && (
