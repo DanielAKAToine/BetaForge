@@ -6,6 +6,8 @@ const SITE = process.env.SITE || 'http://localhost:5173';
 const MAIL = process.env.MAIL || 'http://localhost:8025/api/v1';
 const run = Date.now();
 const GAME = `Game ${run}`;
+const PNG = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/wHwAF/gL+3MxZ5wAAAABJRU5ErkJggg==', 'base64');
 
 async function emailToken(to) {
     for (let i = 0; i < 40; i++) {
@@ -66,6 +68,8 @@ try {
     await dev.getByPlaceholder(/GTX 1060/).fill('Any PC');
     await dev.getByPlaceholder(/Gift Card/).fill('A skin');
     await dev.locator('form input[type=date]').fill('2035-01-01');
+    await dev.getByPlaceholder(/what the game is about/).fill('A game about falling blocks.');
+    await dev.getByLabel(/Screenshots/).setInputFiles({ name: 'shot.png', mimeType: 'image/png', buffer: PNG });
     // A double click must publish once: a second copy would hand out the same keys again.
     await dev.getByRole('button', { name: 'Create', exact: true }).dblclick();
     await dev.getByRole('heading', { name: GAME }).first().waitFor();
@@ -77,8 +81,17 @@ try {
     await tester.getByLabel('Search projects').fill('nothing like this');
     await tester.getByText('No projects match your search.').waitFor();
     await tester.getByLabel('Search projects').fill(GAME);
-    await tester.locator('div[class*=projectCard]', { hasText: GAME })
-        .getByRole('button', { name: /Apply for Playtest/ }).click();
+    const card = tester.locator('div[class*=projectCard]', { hasText: GAME });
+    await card.getByAltText(`${GAME} screenshot`).waitFor();
+    await card.getByRole('link', { name: 'View details' }).click();
+
+    // The project has its own page, with the description and the screenshot really loading
+    await tester.getByRole('heading', { name: GAME }).waitFor();
+    await tester.getByText('A game about falling blocks.').waitFor();
+    const shot = tester.getByAltText(`${GAME} screenshot 1`);
+    await shot.waitFor();
+    await tester.waitForFunction(() => [...document.images].some(i => i.alt.endsWith('screenshot 1') && i.naturalWidth === 1));
+    await tester.getByRole('button', { name: /Apply for Playtest/ }).click();
     await tester.locator('#motivation').fill('I love testing.');
     await tester.getByRole('button', { name: /Submit Application/ }).click();
     await tester.getByText(`Application sent for ${GAME}`).waitFor();
