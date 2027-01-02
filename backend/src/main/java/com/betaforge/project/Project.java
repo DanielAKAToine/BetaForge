@@ -46,6 +46,9 @@ public class Project {
 
     public void setClosed(boolean closed) { this.closed = closed; }
     public boolean isClosed() { return closed; }
+    /** The end date is the last day on which testers can apply. */
+    public boolean hasEnded(LocalDate today) { return endDate.isBefore(today); }
+
     public UUID getId() { return id; }
     public User getOwner() { return owner; }
     public String getName() { return name; }

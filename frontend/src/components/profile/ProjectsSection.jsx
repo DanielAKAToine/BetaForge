@@ -77,6 +77,7 @@ export default function ProjectsSection({ user, onUser }) {
                                         </div>
                                         {isMain && <span className={styles.mainBadge}>👑 Main Project</span>}
                                             {project.closed && <span className={styles.closedBadge}>Closed</span>}
+                                            {project.ended && <span className={styles.closedBadge}>Ended</span>}
                                     </div>
                                     <div className={styles.projectActionsGrid}>
                                         <button

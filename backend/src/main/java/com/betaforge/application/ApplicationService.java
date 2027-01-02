@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -42,6 +43,9 @@ public class ApplicationService {
         }
         if (project.isClosed()) {
             throw Guard.conflict("This project is closed to new applications.");
+        }
+        if (project.hasEnded(LocalDate.now(clock))) {
+            throw Guard.conflict("The testing period of this project has ended.");
         }
         if (keys.countByProjectIdAndApplicationIdIsNull(projectId) == 0) {
             throw Guard.conflict("This project is out of keys.");

@@ -19,6 +19,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -30,12 +32,14 @@ public class ProjectController {
     private final ProjectKeyRepository keys;
     private final CurrentUser currentUser;
     private final ApplicationRepository applications;
+    private final Clock clock;
 
     record KeyResponse(UUID id, String code) {
     }
 
     public ProjectController(ProjectRepository projects, ProjectKeyRepository keys, CurrentUser currentUser,
-                             ApplicationRepository applications) {
+                             ApplicationRepository applications, Clock clock) {
+        this.clock = clock;
         this.applications = applications;
         this.projects = projects;
         this.keys = keys;
@@ -44,7 +48,7 @@ public class ProjectController {
 
     @GetMapping
     List<ProjectResponse> list() {
-        return projects.findOpenWithOwner().stream().map(this::response).toList();
+        return projects.findOpenWithOwner(today()).stream().map(this::response).toList();
     }
 
     @GetMapping("/mine")
@@ -147,7 +151,12 @@ public class ProjectController {
     }
 
     private ProjectResponse response(Project project) {
-        return ProjectResponse.from(project, keys.countByProjectIdAndApplicationIdIsNull(project.getId()));
+        return ProjectResponse.from(project, keys.countByProjectIdAndApplicationIdIsNull(project.getId()),
+                today());
+    }
+
+    private LocalDate today() {
+        return LocalDate.now(clock);
     }
 
     private User developer() {
