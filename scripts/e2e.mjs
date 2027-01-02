@@ -67,8 +67,11 @@ try {
     await dev.getByPlaceholder(/GTX 1060/).fill('Any PC');
     await dev.getByPlaceholder(/Gift Card/).fill('A skin');
     await dev.locator('form input[type=date]').fill('2035-01-01');
-    await dev.getByRole('button', { name: 'Create', exact: true }).click();
-    await dev.getByRole('heading', { name: GAME }).waitFor();
+    // A double click must publish once: a second copy would hand out the same keys again.
+    await dev.getByRole('button', { name: 'Create', exact: true }).dblclick();
+    await dev.getByRole('heading', { name: GAME }).first().waitFor();
+    await dev.waitForTimeout(1500);
+    assert.equal(await dev.getByRole('heading', { name: GAME }).count(), 1);
 
     // Apply
     await tester.goto(`${SITE}/explore`);
