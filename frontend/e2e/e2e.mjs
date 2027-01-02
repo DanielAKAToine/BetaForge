@@ -117,6 +117,18 @@ try {
     await dev.getByRole('button', { name: 'Reopen', exact: true }).click();
     await dev.getByRole('button', { name: 'Close', exact: true }).waitFor();
 
+    // On a phone the menu is behind a button, and closes after choosing a page
+    await tester.setViewportSize({ width: 390, height: 844 });
+    await tester.goto(`${SITE}/`);
+    const explore = tester.getByRole('link', { name: 'Available Projects' });
+    const menu = tester.getByRole('button', { name: 'Menu' });
+    await menu.waitFor();
+    assert.equal(await explore.isVisible(), false);
+    await menu.click();
+    await explore.click();
+    await tester.waitForURL('**/explore');
+    assert.equal(await explore.isVisible(), false);
+
     assert.deepEqual(errors, []);
     console.log('Browser test passed.');
 } finally {
